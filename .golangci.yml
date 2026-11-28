@@ -73,7 +73,7 @@ linters:
         text: "G101|G204|G302|G304"
       # The databasetest helper keeps one shared container per test binary;
       # its doc comment explains why.
-      - path: internal/platform/databasetest/
+      - path: internal/platform/databasetest/|internal/relaydbtest/
         linters: [gochecknoglobals]
 
 formatters:

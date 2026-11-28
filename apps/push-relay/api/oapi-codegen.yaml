@@ -1,0 +1,12 @@
+# Configuration for oapi-codegen. Run `go generate ./...` from apps/push-relay.
+package: api
+output: api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: false
+output-options:
+  skip-prune: false
+compatibility:
+  always-prefix-enum-values: true

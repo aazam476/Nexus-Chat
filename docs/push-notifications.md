@@ -1,7 +1,9 @@
 # Nexus Chat — Push Notifications
 
-Status: Phase 0 design. Protocol, payload format, rate limits and hosting are
-open for review ([ADR 0006](adr/0006-push-relay.md)). **[REVIEW]**
+Status: the relay (§2–3) is built in `apps/push-relay` (milestone M8) as
+designed here; the protocol, payload format, rate limits and hosting are
+still open for review ([ADR 0006](adr/0006-push-relay.md), Proposed).
+**[REVIEW]**
 
 Principle: **no server-side component ever sees plaintext.** The instance has
 none to give.
@@ -29,11 +31,21 @@ added after beta if wanted.
 1. The instance generates an Ed25519 key pair (`DATA_DIR/secrets/push-relay.key`).
 2. When push mode "official relay" is enabled and `DOMAIN` is set, the
    instance calls `POST /v1/instances` with
-   `{domain, public_key, proof}`, where `proof` is the instance's signature over
-   `"nexus-chat-relay-register" || domain || public_key || timestamp`.
+   `{domain, public_key, timestamp, proof}`. `proof` is the instance's
+   signature over these lines, joined with `\n`:
+   `nexus-chat-relay-register`, the domain, the key in unpadded base64url,
+   and the timestamp in decimal Unix seconds. The timestamp must be within
+   five minutes of the relay's clock.
 3. The relay checks that `https://{domain}/.well-known/nexus-chat` lists the
-   same push key (`push_key` field), so a key cannot be registered for a
-   domain it does not control. It then stores `{instance_id, domain, public_key}`.
+   same push key (`push_key` field, unpadded base64url), so a key cannot be
+   registered for a domain it does not control. The fetch follows no
+   redirects and refuses domains that resolve to private, loopback or
+   link-local addresses, so registrations cannot probe the relay's own
+   network. It then stores `{instance_id, domain, public_key}`.
+4. Registering the same domain and key again changes nothing. A new key for
+   a known domain (after the instance's key changes) replaces the old key
+   and deletes the handles bound to it; devices register again. A key
+   already registered for another domain is refused.
 
 ### 2.2 Device registration (handles)
 
@@ -52,12 +64,21 @@ sequenceDiagram
 - `app_id` is the bundle ID or package name; the relay serves only the
   official apps (and their beta tracks).
 - Devices re-register when the OS rotates the token (`PUT /v1/handles/{handle}`,
-  authenticated by a per-handle secret returned at creation).
+  authenticated by a per-handle secret returned at creation, sent as
+  `Authorization: Bearer <secret>`).
+- The relay keeps only SHA-256 hashes of handles and secrets. Registering
+  the same token again for the same instance replaces the older handle.
+- The instance must already be registered and not blocked.
 
 ### 2.3 Sending
 
 `POST /v1/push`, signed with RFC 9421 (Ed25519 instance key, same profile as
-federation) and a batch body:
+federation: `libs/httpsignature`) and a batch body of at most 500 pushes.
+The signature covers `@method`, `@authority`, `@path` and `Content-Digest`
+(SHA-256, RFC 9530), carries `created` (at most five minutes off) and
+names the key as `keyid`, in unpadded base64url. `priority` is `high`
+(wakes the device to show a notification) or `normal` (silent update);
+`ttl_seconds` defaults to 3600.
 
 ```json
 {
@@ -85,6 +106,15 @@ batch:
 | `rate_limited`          | With `retry_after`                                                                                                                    |
 | `payload_too_large`     | Over the limit in §2.4                                                                                                                |
 | `instance_blocked`      | Shown in the Admin panel with the operator's reason                                                                                   |
+| `delivery_failed`       | APNs or FCM did not take it for another reason (an outage, for example). The instance may retry later                                 |
+
+The response holds one result per push, in order: `{"accepted": true}`, or
+`{"accepted": false, "error": …}` with `retry_after` (seconds) for
+`rate_limited` and `reason` for `instance_blocked`. A malformed batch (not
+base64url, too many pushes) fails as a whole with 400, since it is a bug in
+the instance. An unsigned request gets 401 `unsigned`, a signature that does
+not verify 401 `signature_invalid`, and an unregistered key 401
+`instance_unknown`.
 
 ### 2.4 Payload format
 
@@ -120,8 +150,12 @@ type 0x03 "sync":    body = empty (badge or read-state change)
 | Registration      | 10 new handles per device IP per hour; 100 instance registrations per IP per day | Prevents mass handle creation                                                                    |
 | Payload           | 3,072 bytes                                                                      | §2.4                                                                                             |
 
-Limits are applied with token buckets in memory. A 429 tells the instance to
-queue and coalesce (for example, one `sync` push instead of 30 message pushes).
+Limits are applied with token buckets in memory. Each push in a batch
+counts once against its handle and its instance. A `rate_limited` result
+(or a 429 for registrations, with `Retry-After`) tells the instance to queue
+and coalesce (for example, one `sync` push instead of 30 message pushes).
+The per-IP limits read the client address from the load balancer's header
+(`CLIENT_IP_HEADER`).
 
 ### 2.6 Cleanup
 

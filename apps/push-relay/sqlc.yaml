@@ -1,0 +1,30 @@
+# sqlc compiles the SQL in each feature's store/queries.sql into typed Go.
+# Run `go generate ./...` from apps/push-relay after changing a query or
+# migration.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/relaydb/migrations
+    queries: internal/instances/store/queries.sql
+    gen:
+      go: &go-options
+        package: store
+        out: internal/instances/store
+        sql_package: pgx/v5
+        output_files_suffix: .gen
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        emit_interface: false
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: timestamptz
+            go_type: time.Time
+  - engine: postgresql
+    schema: internal/relaydb/migrations
+    queries: internal/handles/store/queries.sql
+    gen:
+      go:
+        <<: *go-options
+        out: internal/handles/store

@@ -582,6 +582,17 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   cannot sign in. The new screens add no motion of their own; the
   animation passes found nothing to add or remove on lists and forms
   used this rarely.
+- The push relay (M8, `apps/push-relay`, [push-notifications.md](push-notifications.md)):
+  instance registration with a proof signature and the domain's published
+  key, device handles bound to one instance (tokens encrypted, handles and
+  secrets stored only as hashes), signed push batches with a result per
+  push, per-handle, per-instance and per-address limits, APNs and FCM
+  senders, cleanup of rejected and unused handles, and the operator
+  blocklist commands. The test suite covers a wrong-instance signature, a
+  forged handle, a deleted handle, a blocked instance, rate limits and the
+  federation example. The request-signing profile (RFC 9421) lives in
+  `libs/httpsignature`, shared with the server, with 100% branch coverage,
+  mutation testing and a fuzz test.
 
 ## Known issues
 

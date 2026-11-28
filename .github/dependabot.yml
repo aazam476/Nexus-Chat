@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directories: [/apps/server, /apps/push-relay]
+    directories: [/apps/server, /apps/push-relay, /libs/httpsignature]
     schedule: { interval: weekly }
     groups:
       go: { patterns: ["*"] }

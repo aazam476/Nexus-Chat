@@ -47,7 +47,14 @@ Their own dependencies (`pgpassfile`, `pgservicefile`, `puddle`,
 
 ## Go: shipped in the push relay binary
 
-None beyond the standard library.
+The relay shares `pgx`, `goose`, `golang.org/x/time`, `google/uuid` and
+`oapi-codegen/runtime` with the server (same reasons as above), plus:
+
+| Module                         | Version | License      | Why                                                                                                                                                                   |
+| ------------------------------ | ------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github.com/yaronf/httpsign`   | v0.6.5  | Apache-2.0   | RFC 9421 HTTP message signatures and RFC 9530 content digests, used through `libs/httpsignature`; brings `dunglas/httpsfv` (BSD-3-Clause) and `lestrrat-go/jwx` (MIT) |
+| `github.com/golang-jwt/jwt/v5` | v5.3.1  | MIT          | Signs the ES256 provider token APNs requires                                                                                                                          |
+| `golang.org/x/oauth2`          | v0.37.0 | BSD-3-Clause | The service-account (JWT bearer) token flow FCM requires (`oauth2/jwt`), from the Go project                                                                          |
 
 ## Go: tests and build tools (not shipped)
 

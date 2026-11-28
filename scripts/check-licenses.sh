@@ -16,9 +16,12 @@ directory="$2"
 case "$kind" in
   go)
     # Only packages that end up in the shipped binaries (./cmd/...) count;
-    # test-only and build-only tools are not distributed. Our own packages
-    # are covered by the repository's LICENSE file.
-    (cd "$directory" && go-licenses check ./cmd/... \
+    # test-only and build-only tools are not distributed. A library module
+    # (libs/...) has no binaries, so all of its packages count. Our own
+    # packages are covered by the repository's LICENSE file.
+    packages=./...
+    [ -d "$directory/cmd" ] && packages=./cmd/...
+    (cd "$directory" && go-licenses check "$packages" \
       --allowed_licenses="$go_allowed" \
       --ignore github.com/aazam476/nexus-chat)
     ;;

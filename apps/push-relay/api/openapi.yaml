@@ -1,0 +1,345 @@
+openapi: 3.0.3
+info:
+  title: Nexus Chat Push Relay API
+  version: 1.0.0
+  description: |
+    The push relay forwards encrypted payloads from Nexus Chat instances to
+    APNs and FCM (docs/push-notifications.md §2). This file is the contract:
+    the relay's Go server interface is generated from it, and instances and
+    apps call it.
+
+    Requests marked "signed" carry an RFC 9421 HTTP message signature made
+    with the instance's registered Ed25519 key (libs/httpsignature). The
+    signature's keyid is the key in unpadded base64url.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+tags:
+  - name: health
+    description: Liveness probe.
+  - name: instances
+    description: Instance registration (§2.1).
+  - name: handles
+    description: Device handles (§2.2, §2.6).
+  - name: push
+    description: Sending pushes (§2.3).
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [health]
+      summary: Report that the relay is running
+      responses:
+        "200":
+          description: The relay is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /v1/instances:
+    post:
+      operationId: registerInstance
+      tags: [instances]
+      summary: Register an instance's push key
+      description: |
+        The proof is the instance's Ed25519 signature over
+        "nexus-chat-relay-register\n" + domain + "\n" + base64url(public_key)
+        + "\n" + timestamp. The relay then checks that
+        https://{domain}/.well-known/nexus-chat lists the same push_key.
+        Registering again with the same domain and key is harmless; a new
+        key for a known domain replaces the old key and drops its handles.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstanceRegistration"
+      responses:
+        "200":
+          description: The instance is registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisteredInstance"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/handles:
+    post:
+      operationId: createHandle
+      tags: [handles]
+      summary: Exchange a device push token for a handle bound to one instance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandleRegistration"
+      responses:
+        "201":
+          description: The handle and the secret that manages it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedHandle"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/handles/{handle}:
+    parameters:
+      - name: handle
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+    put:
+      operationId: rotateHandleToken
+      tags: [handles]
+      summary: Replace the push token behind a handle
+      description: Authenticated with the handle secret as a bearer token.
+      security:
+        - handleSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRotation"
+      responses:
+        "204":
+          description: The token was replaced.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteHandle
+      tags: [handles]
+      summary: Delete a handle
+      description: |
+        Either signed by the instance the handle is bound to, or sent by the
+        device with "Authorization: Bearer <secret>".
+      security:
+        - instanceSignature: []
+        - handleSecret: []
+      responses:
+        "204":
+          description: The handle was deleted.
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/push:
+    post:
+      operationId: sendPushes
+      tags: [push]
+      summary: Send a batch of pushes (signed)
+      security:
+        - instanceSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushBatch"
+      responses:
+        "200":
+          description: One result per push, in the same order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushResults"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+components:
+  securitySchemes:
+    instanceSignature:
+      type: apiKey
+      in: header
+      name: Signature
+      description: RFC 9421 signature over @method, @authority, @path and content-digest.
+    handleSecret:
+      type: http
+      scheme: bearer
+  responses:
+    Problem:
+      description: The request was refused.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    RateLimited:
+      description: Too many requests; Retry-After says when to try again.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Problem:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          description: |
+            A stable code: invalid_request, domain_invalid, key_invalid,
+            proof_invalid, proof_stale, key_not_published, key_in_use,
+            instance_unknown, instance_blocked, app_unknown, token_invalid,
+            handle_unknown, unsigned, signature_invalid, rate_limited.
+        message:
+          type: string
+        reason:
+          type: string
+          description: The operator's reason, with instance_blocked.
+    InstanceRegistration:
+      type: object
+      required: [domain, public_key, timestamp, proof]
+      properties:
+        domain:
+          type: string
+          maxLength: 253
+        public_key:
+          type: string
+          description: Ed25519 public key, unpadded base64url.
+          maxLength: 64
+        timestamp:
+          type: integer
+          format: int64
+          description: When the proof was made, in Unix seconds.
+        proof:
+          type: string
+          description: Ed25519 signature, unpadded base64url.
+          maxLength: 128
+    RegisteredInstance:
+      type: object
+      required: [instance_id, domain]
+      properties:
+        instance_id:
+          type: string
+          format: uuid
+        domain:
+          type: string
+    HandleRegistration:
+      type: object
+      required: [platform, push_token, instance_public_key, app_id]
+      properties:
+        platform:
+          type: string
+          enum: [apns, fcm]
+        push_token:
+          type: string
+          maxLength: 4096
+        instance_public_key:
+          type: string
+          description: The home instance's push key, unpadded base64url.
+          maxLength: 64
+        app_id:
+          type: string
+          description: Bundle ID (APNs) or package name (FCM).
+          maxLength: 255
+    CreatedHandle:
+      type: object
+      required: [handle, secret]
+      properties:
+        handle:
+          type: string
+          description: Given to the home instance in place of the push token.
+        secret:
+          type: string
+          description: Kept on the device; rotates the token or deletes the handle.
+    TokenRotation:
+      type: object
+      required: [push_token]
+      properties:
+        push_token:
+          type: string
+          maxLength: 4096
+    PushBatch:
+      type: object
+      required: [pushes]
+      properties:
+        pushes:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Push"
+    Push:
+      type: object
+      required: [handle, payload]
+      properties:
+        handle:
+          type: string
+          maxLength: 64
+        priority:
+          type: string
+          enum: [high, normal]
+          default: high
+        collapse_id:
+          type: string
+          maxLength: 64
+        ttl_seconds:
+          type: integer
+          minimum: 0
+          maximum: 2419200
+          default: 3600
+        payload:
+          type: string
+          description: Opaque bytes (§2.4), unpadded base64url; at most 3,072 bytes decoded.
+          maxLength: 4096
+    PushResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/PushResult"
+    PushResult:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        error:
+          type: string
+          enum:
+            [
+              handle_unknown,
+              handle_wrong_instance,
+              rate_limited,
+              payload_too_large,
+              instance_blocked,
+              delivery_failed,
+            ]
+        retry_after:
+          type: integer
+          description: Seconds to wait, with rate_limited.
+        reason:
+          type: string
+          description: The operator's reason, with instance_blocked.

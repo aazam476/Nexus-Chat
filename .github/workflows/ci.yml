@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [apps/server, apps/push-relay]
+        module: [apps/server, apps/push-relay, libs/httpsignature]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -236,7 +236,9 @@ jobs:
           cache-dependency-path: apps/server/go.sum
       - run: go install github.com/go-gremlins/gremlins/cmd/gremlins@${GREMLINS_VERSION}
       - name: At least 70% of mutants caught in every critical package
-        run: scripts/go-mutation.sh apps/server
+        run: |
+          scripts/go-mutation.sh apps/server
+          scripts/go-mutation.sh libs/httpsignature
 
   mutation-crypto:
     name: Mutation testing (crypto)

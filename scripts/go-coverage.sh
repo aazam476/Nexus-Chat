@@ -26,6 +26,14 @@ statement_total=$(go tool cover -func=coverage.out | awk '/^total:/ { sub("%", "
 echo "Statement coverage: ${statement_total}% (minimum ${minimum_statement_coverage}%)"
 
 echo "== Branch coverage"
+# gobco copies the module to a temporary directory, where relative replace
+# paths (such as ../../libs/httpsignature) no longer resolve. Point them at
+# absolute paths while gobco runs, and put go.mod back afterwards.
+cp go.mod go.mod.before-coverage
+trap 'mv go.mod.before-coverage go.mod' EXIT
+awk '$1 == "replace" && $4 ~ /^\.\.?\// { print $2, $4 }' go.mod | while read -r module path; do
+  go mod edit -replace="${module}=$(cd "$path" && pwd)"
+done
 # Packages that contain only generated code or test helpers are skipped.
 # gobco wants relative directories such as ./internal/config.
 packages=$(go list -f '{{.Dir}}' ./... | sed "s|^$PWD|.|" | grep -v -E '/internal/api$|/store$|/[a-z]+test$|/test/')
