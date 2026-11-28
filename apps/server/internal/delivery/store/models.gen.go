@@ -169,6 +169,20 @@ type MlsMessage struct {
 	MessageID      *uuid.UUID
 }
 
+type NotificationPreference struct {
+	UserID      uuid.UUID
+	Dnd         bool
+	ShowPreview bool
+}
+
+type NotificationScope struct {
+	UserID     uuid.UUID
+	ScopeKind  string
+	ScopeID    uuid.UUID
+	Level      string
+	MutedUntil *time.Time
+}
+
 type OidcFlow struct {
 	ID             uuid.UUID
 	ProviderID     string
@@ -207,6 +221,22 @@ type PrivacySetting struct {
 	UserID              uuid.UUID
 	WhoCanDm            string
 	WhoCanFriendRequest string
+}
+
+type PushHandleDeletion struct {
+	Handle   string
+	QueuedAt time.Time
+}
+
+type PushRegistration struct {
+	SessionID uuid.UUID
+	UserID    uuid.UUID
+	Kind      string
+	Handle    *string
+	Endpoint  *string
+	P256dh    []byte
+	Auth      []byte
+	CreatedAt time.Time
 }
 
 type Report struct {
