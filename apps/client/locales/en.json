@@ -667,7 +667,8 @@
       "purple": "Purple",
       "pink": "Pink",
       "gray": "Gray"
-    }
+    },
+    "import": "Import from Slack, Mattermost or Matrix"
   },
   "permissions": {
     "ADMINISTRATOR": "Administrator: every permission, in every channel",
@@ -934,5 +935,55 @@
     "muteFor_one": "For {{count}} hour",
     "muteFor_other": "For {{count}} hours",
     "mutedUntil": "Muted until {{time}}."
+  },
+  "import": {
+    "title": "Import a chat history",
+    "intro": "Bring a Slack workspace export, a Mattermost bulk export, or Matrix rooms exported from Element into a new server. Your device reads the file and sends every message end-to-end encrypted; the instance never sees the file.",
+    "back": "Back",
+    "choose": "Choose export files",
+    "needsMessaging": "Set up encryption on this device first: imported messages are sent encrypted.",
+    "problem": {
+      "unrecognized": "This is not a Slack export ZIP, a Mattermost bulk export, or Matrix rooms exported as JSON from Element.",
+      "empty": "The export has no messages to import.",
+      "too_large": "The export is too large to import at once: at most 100,000 messages in 500 channels, and 512 MB.",
+      "invalid": "The export is damaged and cannot be read.",
+      "failed": "The server could not be created. Try again later."
+    },
+    "found": {
+      "slack": "A Slack export with {{channels}} and {{messages}}.",
+      "mattermost": "A Mattermost export with {{channels}} and {{messages}}.",
+      "matrix": "Matrix rooms: {{channels}} with {{messages}}."
+    },
+    "channelCount_one": "{{count}} channel",
+    "channelCount_other": "{{count}} channels",
+    "roomCount_one": "{{count}} room",
+    "roomCount_other": "{{count}} rooms",
+    "messageCount_one": "{{count}} message",
+    "messageCount_other": "{{count}} messages",
+    "channelLine_one": "{{count}} message in #{{name}}",
+    "channelLine_other": "{{count}} messages in #{{name}}",
+    "moreChannels_one": "and {{count}} more channel",
+    "moreChannels_other": "and {{count}} more channels",
+    "serverName": "Name of the new server",
+    "labelNote": "Each message shows its original author and time as a label. You send them, so they are verified as yours, not theirs. Nobody from the old service is added to the server; invite people as usual.",
+    "start": "Import",
+    "preparing": "Creating the server and its channels…",
+    "progress": "Sent {{sent}} of {{total}} messages.",
+    "keepOpen": "Keep the app open until the import finishes.",
+    "stop": "Stop importing",
+    "done": "The import is finished.",
+    "stopped": "The import was stopped. The messages sent so far are in the new server.",
+    "failedPartway": "The import stopped because of an error. The messages sent so far are in the new server.",
+    "openServer": "Open the server",
+    "description": {
+      "slack": "Imported from Slack.",
+      "mattermost": "Imported from Mattermost.",
+      "matrix": "Imported from Matrix."
+    },
+    "byline": {
+      "slack": "· from Slack, imported by {{name}}",
+      "mattermost": "· from Mattermost, imported by {{name}}",
+      "matrix": "· from Matrix, imported by {{name}}"
+    }
   }
 }

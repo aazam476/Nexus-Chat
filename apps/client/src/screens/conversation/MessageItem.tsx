@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { isolate } from "../../i18n/bidi";
 import type { TimelineItem } from "../../messaging/timeline";
 import { ActionButton } from "./ActionButton";
 import { CustomReactions } from "./CustomReactions";
@@ -146,15 +147,26 @@ function ThreadLink({ item, open }: { item: TimelineItem; open: (() => void) | u
   );
 }
 
-/** Who sent the message, and when. */
-function Byline({ name, sentAt }: { name: string; sentAt: string }): ReactNode {
-  const time = new Date(sentAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/** Who sent the message, and when; for an imported one, its original author and date, and who imported it. */
+function Byline({ name, item }: { name: string; item: TimelineItem }): ReactNode {
+  const { t } = useTranslation();
+  const imported = item.imported;
+  const time =
+    imported === undefined
+      ? new Date(item.sentAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      : new Date(imported.sentAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
   return (
     <Text variant="label">
-      {name}{" "}
+      {imported === undefined ? name : isolate(imported.author)}{" "}
       <Text variant="small" tone="muted">
         {time}
       </Text>
+      {imported === undefined ? null : (
+        <Text variant="small" tone="muted">
+          {" "}
+          {t(`import.byline.${imported.source}`, { name })}
+        </Text>
+      )}
     </Text>
   );
 }
@@ -190,7 +202,7 @@ export function MessageItem({ item, replied, context, on }: MessageItemProps): R
         ]}
         testID={`message-${item.id}`}
       >
-        <Byline name={name} sentAt={item.sentAt} />
+        <Byline name={name} item={item} />
         <ReplyPreview item={item} replied={replied} nameOf={context.nameOf} />
         {item.deleted ? (
           <Text tone="muted">{t("conversation.deleted")}</Text>

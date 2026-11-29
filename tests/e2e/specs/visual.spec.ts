@@ -14,6 +14,7 @@ import { expectAccessible } from "../src/accessibility.js";
 import { fakeInstance, type FakeInstanceOptions } from "../src/fakeInstance.js";
 import { dmId } from "../src/fakeMessaging.js";
 import { serverId } from "../src/fakeServers.js";
+import { matrixRooms } from "../src/imports.js";
 import { expectSoundLayout } from "../src/layout.js";
 import { sendMessage, shown, writeDownRecoveryPhrase } from "../src/messaging.js";
 import { field } from "../src/screens.js";
@@ -85,6 +86,20 @@ async function openServers(page: Page): Promise<void> {
   await expect(shown(page, `server-${serverId}`)).toBeVisible();
 }
 
+/**
+ * Opens the import screen and picks Matrix room exports made from the
+ * dataset's channels and messages, so the review lists them.
+ */
+async function openImport(page: Page, dataset: Dataset): Promise<void> {
+  await openServers(page);
+  await shown(page, "server-import").click();
+  const rooms = matrixRooms(dataset);
+  const chooser = page.waitForEvent("filechooser");
+  await shown(page, "import-choose").click();
+  await (await chooser).setFiles(rooms);
+  await expect(shown(page, "import-start")).toBeVisible();
+}
+
 /** Opens the server's screen, with its channels and their unread counts. */
 async function openServer(page: Page, dataset: Dataset): Promise<void> {
   await openServers(page);
@@ -106,6 +121,7 @@ function serverSettings(testID: string, ready: (dataset: Dataset) => string): Sc
 const serverScreens = (
   [
     { name: "servers", open: openServers },
+    { name: "import", open: openImport },
     { name: "server", open: openServer },
     {
       name: "notifications",

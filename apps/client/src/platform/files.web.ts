@@ -56,3 +56,14 @@ export function saveReceivedFile(
   }, 10_000);
   return Promise.resolve();
 }
+
+/** Export files to import (ADR 0018), several at once; empty if cancelled. */
+export async function pickExports(): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const result = await getDocumentAsync({ multiple: true });
+  if (result.canceled) {
+    return [];
+  }
+  return Promise.all(
+    result.assets.map(async (asset) => ({ name: asset.name, bytes: await readBytes(asset.uri) })),
+  );
+}

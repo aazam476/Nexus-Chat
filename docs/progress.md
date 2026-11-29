@@ -606,6 +606,12 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   mode and relay status, with worst-case visual checks. The new screens
   add no motion; the animation pass found nothing to add to settings used
   this rarely.
+- Importing chat history (ADR 0018, Proposed): a Slack workspace export,
+  a Mattermost bulk export, or Matrix rooms exported from Element become a
+  new server. The device reads the export and sends every message
+  end-to-end encrypted, labelled with its original author and time, with
+  threads kept; the instance never sees the file. Direct messages and
+  attachments are not imported.
 
 ## Known issues
 

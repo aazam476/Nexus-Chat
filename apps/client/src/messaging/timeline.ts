@@ -7,7 +7,7 @@
  */
 import { userOf } from "@nexus-chat/crypto";
 
-import type { AttachmentReference, LinkPreview } from "./payload";
+import type { AttachmentReference, ImportedFrom, LinkPreview } from "./payload";
 import type { DecryptedMessage } from "./engine/sync";
 
 /** One message as the conversation shows it. */
@@ -30,6 +30,8 @@ export interface TimelineItem {
   thread?: string;
   /** On a message with a thread: how many replies, and when the last came. */
   replies?: { count: number; lastAt: string };
+  /** For an imported message, its original author and time; `sender` is who imported it. */
+  imported?: ImportedFrom;
 }
 
 function userOfSender(sender: string): string {
@@ -88,6 +90,7 @@ export function buildTimeline(messages: DecryptedMessage[]): TimelineItem[] {
         ...(payload.preview === undefined ? {} : { preview: payload.preview }),
         ...(message.deliveryId === undefined ? {} : { deliveryId: message.deliveryId }),
         ...(message.thread === undefined ? {} : { thread: message.thread }),
+        ...(payload.imported === undefined ? {} : { imported: payload.imported }),
         reactions: [],
       });
     } else {

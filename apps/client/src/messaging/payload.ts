@@ -34,6 +34,20 @@ export interface LinkPreview {
   image?: AttachmentReference;
 }
 
+/** Where an imported message came from (ADR 0018). */
+export type ImportSource = "slack" | "mattermost" | "matrix";
+
+/**
+ * An imported message's original author and time, as the export recorded
+ * them. The importer's device sent it, so this is a label, not proof: the
+ * message's verified sender stays the importer.
+ */
+export interface ImportedFrom {
+  source: ImportSource;
+  author: string;
+  sentAt: string;
+}
+
 /** Every kind of payload. */
 export type Payload =
   | {
@@ -42,13 +56,19 @@ export type Payload =
       replyTo?: string;
       attachments?: AttachmentReference[];
       preview?: LinkPreview;
+      imported?: ImportedFrom;
     }
   | { kind: "edit"; target: string; text: string }
   | { kind: "delete"; target: string }
   | { kind: "reaction"; target: string; emoji: string; added: boolean };
 
 /** Limits that keep one message reasonable to show. */
-export const payloadLimits = { textLength: 4000, attachments: 10, emojiLength: 64 } as const;
+export const payloadLimits = {
+  textLength: 4000,
+  attachments: 10,
+  emojiLength: 64,
+  authorLength: 200,
+} as const;
 
 const version = 1;
 
@@ -116,8 +136,24 @@ function isPreview(value: unknown): value is LinkPreview {
   );
 }
 
+const importSources: readonly string[] = ["slack", "mattermost", "matrix"];
+
+function isImported(value: unknown): value is ImportedFrom {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const imported = value as Fields;
+  return (
+    typeof imported.source === "string" &&
+    importSources.includes(imported.source) &&
+    isText(imported.author, payloadLimits.authorLength) &&
+    isString(imported.sentAt) &&
+    !Number.isNaN(Date.parse(imported.sentAt))
+  );
+}
+
 function textPayload(fields: Fields): Payload | undefined {
-  const { attachments, preview, replyTo } = fields;
+  const { attachments, preview, replyTo, imported } = fields;
   const hasText = isText(fields.text, payloadLimits.textLength);
   const validAttachments =
     attachments === undefined ||
@@ -130,12 +166,16 @@ function textPayload(fields: Fields): Payload | undefined {
   if ((replyTo !== undefined && !isId(replyTo)) || (preview !== undefined && !isPreview(preview))) {
     return undefined;
   }
+  if (imported !== undefined && !isImported(imported)) {
+    return undefined;
+  }
   return {
     kind: "text",
     text: hasText ? (fields.text as string) : "",
     ...(isId(replyTo) ? { replyTo } : {}),
     ...(Array.isArray(attachments) ? { attachments: attachments } : {}),
     ...(isPreview(preview) ? { preview } : {}),
+    ...(isImported(imported) ? { imported } : {}),
   };
 }
 
