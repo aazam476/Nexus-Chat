@@ -108,6 +108,15 @@ const serverScreens = (
     { name: "servers", open: openServers },
     { name: "server", open: openServer },
     {
+      name: "notifications",
+      open: async (page, dataset) => {
+        await openServer(page, dataset);
+        await shown(page, "open-notifications").click();
+        await expect(shown(page, "notification-level-0")).toBeVisible();
+        await expect(page.getByText(/^Muted until/).filter({ visible: true })).toBeVisible();
+      },
+    },
+    {
       name: "server-settings",
       open: async (page, dataset) => {
         await openServer(page, dataset);
@@ -246,6 +255,7 @@ const screens: Screen[] = [
       await expect(page.getByTestId("upload-limit")).toBeVisible();
       await expect(page.getByTestId("stats-users")).toBeVisible();
       await expect(page.getByTestId("federation-save")).toBeVisible();
+      await expect(page.getByText(/blocked this instance/)).toBeVisible();
     },
   },
   ...adminScreens,

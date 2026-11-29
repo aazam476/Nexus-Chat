@@ -600,12 +600,23 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   pointer, do not disturb and per-DM, server, channel and thread levels and
   mutes, the admin's push mode with the relay's status, and deletion of
   relay handles when a device logs out.
+- Notifications in the app: turning them on per device (the push relay on
+  phones, Web Push in browsers), do not disturb and previews, per-DM,
+  server, channel and thread levels and mutes, and the Admin panel's push
+  mode and relay status, with worst-case visual checks. The new screens
+  add no motion; the animation pass found nothing to add to settings used
+  this rarely.
 
 ## Known issues
 
 - Threads open full screen on every device. On wide screens the spec puts
   them in a side panel next to the channel; that comes with the desktop
-  layout work. Followed threads notify once push notifications exist (M8).
+  layout work.
+- Pushes are not decrypted on the device yet: browsers and phones show
+  "New message" without the text. Decrypting them needs the iOS
+  Notification Service Extension, the Android data-message handler and
+  history keys reachable from the browser's service worker
+  ([push-notifications.md §8](push-notifications.md)).
 
 - The mobile end-to-end flows (Maestro) cover setup, login and sign-up,
   but not messaging or servers yet: setting up encryption asks for

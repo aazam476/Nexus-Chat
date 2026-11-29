@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useConnection } from "../../connection/ConnectionContext";
+import { NotificationsLink } from "../notifications/NotificationsLink";
 import { LeaveServer } from "./LeaveServer";
 
 const managing = ["MANAGE_SERVER", "MANAGE_CHANNELS", "MANAGE_ROLES"] as const;
@@ -35,6 +36,7 @@ export function ServerActions({ details }: { details: ServerDetails }): ReactNod
           testID="server-settings"
         />
       ) : null}
+      <NotificationsLink kind="server" scopeId={id} />
       {details.server.ownerId === user?.id ? null : <LeaveServer serverId={id} name={details.server.name} />}
     </Stack>
   );

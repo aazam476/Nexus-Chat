@@ -253,3 +253,25 @@ decrypting.
   a `fetch` with an all-zero message ID: fetch the latest.
 - **Answers.** A handle the relay no longer knows, and a Web Push
   subscription the push service reports gone (404 or 410), are deleted.
+
+## 8. The app's side (`apps/client/src/notifications`)
+
+- **Turning notifications on** is a button in the user's settings, per
+  device. On phones the app asks for permission, sends the APNs or FCM
+  token to the relay named in `GET /api/v1/push/config`, keeps the handle's
+  secret on the device, and gives the instance only the handle
+  (`platform/pushDevice.ts`). In browsers it registers `push-worker.js` and
+  subscribes with the instance's VAPID key (`platform/pushDevice.web.ts`).
+  The desktop app has no Push API and notifies while it runs (§1).
+- **Settings**: do not disturb and "show the message" on the settings
+  screen; for each DM or group, server, channel and thread, a
+  Notifications link opens all / mentions only / nothing and a mute for 1,
+  8 or 24 hours. The Admin panel picks the push mode and shows the relay's
+  last answer.
+- **Not built yet**: decrypting a push on the device before showing it.
+  Browsers show "New message" without the text, since the service worker
+  has no access to the history keys. Phones need the iOS Notification
+  Service Extension and the Android data-message handler (§2.4), which are
+  native code still to be written; until then a phone shows the platform's
+  placeholder. "Mentions only" and "show the message" take effect once the
+  device decrypts pushes.

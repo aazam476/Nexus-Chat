@@ -9,6 +9,7 @@ import { conversationName } from "../../messaging/conversationName";
 import type { Messenger } from "../../messaging/messenger";
 import type { OpenConversation } from "../../messaging/useConversation";
 import { IdentityWarning } from "./IdentityWarning";
+import { NotificationsLink } from "../notifications/NotificationsLink";
 import { SearchHereLink } from "../search/SearchHereLink";
 
 /** Props of {@link ConversationHeader}. */
@@ -45,6 +46,9 @@ export function ConversationHeader({ open, messenger }: ConversationHeaderProps)
         />
       ) : null}
       {conversation === undefined ? null : <SearchHereLink id={conversation.id} />}
+      {conversation === undefined ? null : (
+        <NotificationsLink kind="conversation" scopeId={conversation.id} />
+      )}
       {messenger === undefined || conversation === undefined ? null : (
         <IdentityWarning messenger={messenger} members={conversation.members} />
       )}

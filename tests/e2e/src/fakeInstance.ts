@@ -9,7 +9,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { FakeMessaging } from "./fakeMessaging.js";
 import { answerModeration } from "./fakeModeration.js";
-import { answerServers, emojiPicture } from "./fakeServers.js";
+import { answerServers, emojiPicture, serverId } from "./fakeServers.js";
 
 /** What the fake instance should be doing. */
 export interface FakeInstanceOptions {
@@ -36,6 +36,24 @@ function adminAnswers(dataset: Dataset): Record<string, [number, unknown]> {
     "GET /api/v1/admin/tls": [200, dataset.tls],
     "GET /api/v1/admin/smtp": [200, dataset.smtp],
     "GET /api/v1/admin/uploads": [200, { attachmentMaxBytes: 25 << 20 }],
+    // The relay's block, so the Admin panel shows the operator's reason.
+    "GET /api/v1/admin/push": [
+      200,
+      {
+        mode: "official",
+        relay: { state: "blocked", url: "https://push.example", reason: dataset.push.blockReason },
+      },
+    ],
+    "GET /api/v1/notifications/preferences": [200, { dnd: false, showPreview: true }],
+    // Muted until a day after the checks' fixed time.
+    "GET /api/v1/notifications/scopes": [
+      200,
+      {
+        scopes: [
+          { kind: "server", scopeId: serverId, level: "mentions", mutedUntil: "2026-11-09T12:00:00Z" },
+        ],
+      },
+    ],
   };
 }
 

@@ -273,6 +273,24 @@
       "deleteNamed": "Delete {{name}}",
       "deleteConfirm": "Delete {{name}} and everything in it, for everyone?",
       "deleteYes": "Delete the server"
+    },
+    "push": {
+      "title": "Notifications",
+      "intro": "Notifications carry only encrypted data. The push relay sees which device gets one, when, and its size.",
+      "how": "How notifications are sent",
+      "mode": {
+        "official": "Through the official push relay (store apps) and Web Push (browsers)",
+        "self_hosted": "Web Push only: browsers, and Android with a UnifiedPush distributor",
+        "off": "No notifications"
+      },
+      "relay": {
+        "not_used": "The push relay is not used.",
+        "not_configured": "The push relay can be used once PUSH_RELAY_URL and the instance's domain are set.",
+        "pending": "Registering with the push relay at {{url}}…",
+        "registered": "Registered with the push relay at {{url}}.",
+        "blocked": "The push relay's operator blocked this instance: {{reason}}",
+        "failing": "The push relay could not be reached or refused the registration: {{reason}}"
+      }
     }
   },
   "recovery": {
@@ -873,5 +891,48 @@
       "no_evidence": "This device can't open this message's stored copy, so it can't prove who sent it.",
       "failed": "The report could not be sent. Try again."
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "intro": "Notifications carry only encrypted data. Your device decrypts them, so the instance and the push service never see your messages.",
+    "unsupported": "This device cannot get notifications from the instance. The desktop app notifies you while it runs.",
+    "deviceOn": "Notifications are on for this device.",
+    "deviceOff": "Notifications are off for this device.",
+    "turnOn": "Turn on notifications",
+    "turnOff": "Turn off notifications",
+    "problem": {
+      "denied": "Notifications are blocked for this app. Allow them in your device or browser settings, then try again.",
+      "unsupported": "This device cannot get notifications.",
+      "unavailable": "The instance's admin has not set up notifications for this kind of device.",
+      "failed": "Notifications could not be turned on. Try again later."
+    },
+    "dnd": "Do not disturb",
+    "dndOff": "Off",
+    "dndOn": "On: no notifications",
+    "preview": "Show the message in notifications",
+    "previewOn": "Show it",
+    "previewOff": "Only say there is a new message",
+    "link": "Notifications",
+    "back": "Back",
+    "loading": "Loading notification settings…",
+    "unknownScope": "These notification settings could not be found.",
+    "heading": {
+      "conversation": "Notifications for this conversation",
+      "server": "Notifications for this server",
+      "channel": "Notifications for this channel",
+      "thread": "Notifications for this thread"
+    },
+    "which": "Notify me about",
+    "level": {
+      "all": "All messages",
+      "mentions": "Only mentions of me",
+      "nothing": "Nothing"
+    },
+    "mentionsNote": "Only your device can read a message, so it decides whether a message mentions you.",
+    "mute": "Mute",
+    "notMuted": "Not muted",
+    "muteFor_one": "For {{count}} hour",
+    "muteFor_other": "For {{count}} hours",
+    "mutedUntil": "Muted until {{time}}."
   }
 }

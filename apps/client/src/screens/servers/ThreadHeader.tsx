@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 
 import { HttpsWarning } from "../../components/HttpsWarning";
 import type { ThreadFollow } from "../../servers/useThreadFollow";
+import { NotificationsLink } from "../notifications/NotificationsLink";
 
 /** The way back to the channel, the thread's title, and following it once it has replies. */
-export function ThreadHeader({ follow }: { follow: ThreadFollow }): ReactNode {
+export function ThreadHeader({ follow, rootId }: { follow: ThreadFollow; rootId: string }): ReactNode {
   const { t } = useTranslation();
   return (
     <Stack gap="xs">
@@ -20,6 +21,7 @@ export function ThreadHeader({ follow }: { follow: ThreadFollow }): ReactNode {
         testID="thread-back"
       />
       <Heading>{t("threads.title")}</Heading>
+      <NotificationsLink kind="thread" scopeId={rootId} />
       {follow.following === undefined ? null : (
         <Stack gap="xs" direction="row">
           <Text tone="muted">{follow.following ? t("threads.following") : t("threads.notFollowing")}</Text>

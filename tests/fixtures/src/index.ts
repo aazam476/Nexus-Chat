@@ -39,6 +39,8 @@ export interface Dataset {
     /** Sent in the DM, in order. */
     messages: string[];
   };
+  /** The push relay's block, as the Admin panel shows it. */
+  push: { blockReason: string };
   /** The server screens: one server the user owns, its channels and roles. */
   servers: {
     name: string;
@@ -103,6 +105,7 @@ export const demo: Dataset = {
     groupUnread: 2,
     messages: ["Are we still on for Thursday?", "I'll bring the **second** volume."],
   },
+  push: { blockReason: "Sent notifications to people who never joined." },
   servers: {
     name: "Reading Room",
     description: "Books, tea and Thursday meetups.",
@@ -223,6 +226,10 @@ export const worstCase: Dataset = {
       "> quoted from earlier\n\n**bold**, *italic*, `code`, ~~struck~~ and ||a spoiler|| 🎉",
       "1",
     ],
+  },
+  push: {
+    blockReason:
+      "Repeated notifications to handles that never registered with this instance, reported by many people; write to abuse@push.northwind-industries-holdings.example.com to appeal.",
   },
   servers: {
     // 100 characters, the maximum for names.

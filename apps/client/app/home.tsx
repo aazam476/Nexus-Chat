@@ -10,6 +10,7 @@ import { useGatewayStatus } from "../src/realtime/GatewayContext";
 import { AdminLink } from "../src/screens/home/AdminLink";
 import { MessagingLinks } from "../src/screens/home/MessagingLinks";
 import { MediaQualityPicker } from "../src/screens/home/MediaQualityPicker";
+import { NotificationSettings } from "../src/screens/home/NotificationSettings";
 import { CustomStatusEditor } from "../src/screens/home/CustomStatusEditor";
 import { StatusPicker } from "../src/screens/home/StatusPicker";
 import { isolate } from "../src/i18n/bidi";
@@ -41,6 +42,7 @@ export default function Home(): ReactNode {
       <StatusPicker current={user.status} presence={presenceStatus} />
       <CustomStatusEditor />
       <MediaQualityPicker />
+      <NotificationSettings />
       <AdminLink admin={user.isInstanceAdmin} />
       <Button
         label={t("home.logout")}

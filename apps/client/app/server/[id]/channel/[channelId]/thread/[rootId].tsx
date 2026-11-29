@@ -54,7 +54,7 @@ export default function ThreadScreen(): ReactNode {
   );
   return (
     <ChannelContexts open={open} attachments={attachments} serverId={id}>
-      <ConversationLayout header={<ThreadHeader follow={follow} />} footer={footer}>
+      <ConversationLayout header={<ThreadHeader follow={follow} rootId={rootId} />} footer={footer}>
         {timeline !== undefined && replies === 0 ? <Text tone="muted">{t("threads.noReplies")}</Text> : null}
         <MessageList timeline={timeline} people={open.people} composer={composer} send={open.send} />
       </ConversationLayout>
