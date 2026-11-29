@@ -35,6 +35,8 @@ tags:
     description: Servers, their channels, roles, permission overrides and invites (spec §4.4).
   - name: reports
     description: Reporting messages to moderators, with proof of who sent them (spec §4.7, ADR 0010).
+  - name: notifications
+    description: Push notifications and the user's notification settings (spec §4.10). Pushes carry only encrypted data.
 paths:
   /api/v1/auth/login:
     post:
@@ -6007,6 +6009,220 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /.well-known/nexus-chat:
+    get:
+      operationId: getInstanceDiscovery
+      summary: The instance's public keys
+      description: |
+        Read by the push relay (and, from M10, other instances) to learn which
+        keys belong to this domain. The keys are unpadded base64url: push_key
+        is the Ed25519 key that signs requests to the push relay, vapid_key
+        the P-256 Web Push application server key (RFC 8292).
+      tags: [instance]
+      responses:
+        "200":
+          description: The instance's keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceDiscovery"
+  /api/v1/push/config:
+    get:
+      operationId: getPushConfig
+      summary: How this device can receive notifications
+      description: |
+        The store apps register their APNs or FCM token with the relay at
+        relayUrl, naming instancePushKey, and give the handle they get back to
+        PUT /api/v1/push/registration. Browsers subscribe with vapidPublicKey.
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The push configuration.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/push/registration:
+    put:
+      operationId: setPushRegistration
+      summary: Where this device receives notifications
+      description: Replaces this device's registration. A replaced relay handle is deleted at the relay.
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushRegistration"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: The admin turned this way of receiving notifications off (`push_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deletePushRegistration
+      summary: Stop notifications on this device
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Removed, or there was none.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/preferences:
+    get:
+      operationId: getNotificationPreferences
+      summary: The user's notification preferences
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferences"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    put:
+      operationId: setNotificationPreferences
+      summary: Change the user's notification preferences
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationPreferences"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/scopes:
+    get:
+      operationId: listNotificationScopes
+      summary: Every DM, group, server, channel and thread whose notifications the user changed
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The changed scopes; anything not listed notifies for all messages.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationScopes"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/scopes/{kind}/{scopeId}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/NotificationScopeKind"
+      - name: scopeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setNotificationScope
+      summary: Notify for all messages, mentions only or nothing, optionally muting for a while
+      description: |
+        "nothing" and mutes are applied by the instance, which then sends no
+        push. "mentions" is applied by the device after decrypting, since only
+        the device can read the message.
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationScopeSetting"
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      operationId: resetNotificationScope
+      summary: Go back to notifying for all messages
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Reset.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/push:
+    get:
+      operationId: getPushSettings
+      summary: How the instance sends notifications, and the relay's answer
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The push settings and status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      operationId: updatePushSettings
+      summary: Change how the instance sends notifications
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSettingsUpdate"
+      responses:
+        "204":
+          description: Changed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -6085,6 +6301,142 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    InstanceDiscovery:
+      type: object
+      required: [push_key, vapid_key]
+      properties:
+        domain:
+          type: string
+          description: The public domain, when one is set.
+        push_key:
+          type: string
+        vapid_key:
+          type: string
+    PushMode:
+      type: string
+      description: |
+        official: the store apps get notifications through the push relay and
+        browsers through Web Push. self_hosted: only Web Push (browsers, and
+        Android with a UnifiedPush distributor); no relay. off: no
+        notifications.
+      enum: [official, self_hosted, "off"]
+    PushConfig:
+      type: object
+      required: [mode, instancePushKey, vapidPublicKey]
+      properties:
+        mode:
+          $ref: "#/components/schemas/PushMode"
+        relayUrl:
+          type: string
+          description: Set when the official relay can be used (mode official, a relay URL and a domain configured).
+        instancePushKey:
+          type: string
+          description: The instance's relay key, unpadded base64url; handles are bound to it.
+        vapidPublicKey:
+          type: string
+          description: The Web Push application server key, unpadded base64url.
+    PushRegistration:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [relay, webpush]
+        handle:
+          type: string
+          maxLength: 64
+          description: The relay handle; with kind relay.
+        endpoint:
+          type: string
+          maxLength: 2048
+          description: The push service URL (RFC 8030); with kind webpush.
+        p256dh:
+          type: string
+          description: The subscription's P-256 public key, unpadded base64url; with kind webpush.
+        auth:
+          type: string
+          description: The subscription's 16-byte authentication secret, unpadded base64url; with kind webpush.
+    NotificationPreferences:
+      type: object
+      required: [dnd, showPreview]
+      properties:
+        dnd:
+          type: boolean
+          description: Do not disturb; no notifications while on.
+        showPreview:
+          type: boolean
+          description: Whether notifications show the message; applied by the device.
+    NotificationScopeKind:
+      type: string
+      enum: [conversation, server, channel, thread]
+    NotificationLevel:
+      type: string
+      enum: [all, mentions, nothing]
+    NotificationScopeSetting:
+      type: object
+      required: [level]
+      properties:
+        level:
+          $ref: "#/components/schemas/NotificationLevel"
+        mutedUntil:
+          type: string
+          format: date-time
+          description: No notifications until then.
+    NotificationScope:
+      type: object
+      required: [kind, scopeId, level]
+      properties:
+        kind:
+          $ref: "#/components/schemas/NotificationScopeKind"
+        scopeId:
+          type: string
+          format: uuid
+        level:
+          $ref: "#/components/schemas/NotificationLevel"
+        mutedUntil:
+          type: string
+          format: date-time
+    NotificationScopes:
+      type: object
+      required: [scopes]
+      properties:
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationScope"
+    PushSettingsUpdate:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: "#/components/schemas/PushMode"
+    PushSettings:
+      type: object
+      required: [mode, relay]
+      properties:
+        mode:
+          $ref: "#/components/schemas/PushMode"
+        relay:
+          $ref: "#/components/schemas/PushRelayStatus"
+    PushRelayStatus:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: |
+            not_used (mode is not official), not_configured (no relay URL, or no
+            domain yet), pending (not registered yet), registered, blocked (the
+            relay operator blocked this instance; see reason) or failing (the
+            last attempt failed; see reason).
+          enum: [not_used, not_configured, pending, registered, blocked, failing]
+        url:
+          type: string
+        reason:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
     PermissionName:
       type: string
       description: A permission, as listed in docs/permissions.md.

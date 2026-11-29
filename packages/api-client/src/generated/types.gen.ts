@@ -4,6 +4,117 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type InstanceDiscovery = {
+    /**
+     * The public domain, when one is set.
+     */
+    domain?: string;
+    push_key: string;
+    vapid_key: string;
+};
+
+/**
+ * official: the store apps get notifications through the push relay and
+ * browsers through Web Push. self_hosted: only Web Push (browsers, and
+ * Android with a UnifiedPush distributor); no relay. off: no
+ * notifications.
+ *
+ */
+export type PushMode = 'official' | 'self_hosted' | 'off';
+
+export type PushConfig = {
+    mode: PushMode;
+    /**
+     * Set when the official relay can be used (mode official, a relay URL and a domain configured).
+     */
+    relayUrl?: string;
+    /**
+     * The instance's relay key, unpadded base64url; handles are bound to it.
+     */
+    instancePushKey: string;
+    /**
+     * The Web Push application server key, unpadded base64url.
+     */
+    vapidPublicKey: string;
+};
+
+export type PushRegistration = {
+    kind: 'relay' | 'webpush';
+    /**
+     * The relay handle; with kind relay.
+     */
+    handle?: string;
+    /**
+     * The push service URL (RFC 8030); with kind webpush.
+     */
+    endpoint?: string;
+    /**
+     * The subscription's P-256 public key, unpadded base64url; with kind webpush.
+     */
+    p256dh?: string;
+    /**
+     * The subscription's 16-byte authentication secret, unpadded base64url; with kind webpush.
+     */
+    auth?: string;
+};
+
+export type NotificationPreferences = {
+    /**
+     * Do not disturb; no notifications while on.
+     */
+    dnd: boolean;
+    /**
+     * Whether notifications show the message; applied by the device.
+     */
+    showPreview: boolean;
+};
+
+export type NotificationScopeKind = 'conversation' | 'server' | 'channel' | 'thread';
+
+export type NotificationLevel = 'all' | 'mentions' | 'nothing';
+
+export type NotificationScopeSetting = {
+    level: NotificationLevel;
+    /**
+     * No notifications until then.
+     */
+    mutedUntil?: string;
+};
+
+export type NotificationScope = {
+    kind: NotificationScopeKind;
+    scopeId: string;
+    level: NotificationLevel;
+    mutedUntil?: string;
+};
+
+export type NotificationScopes = {
+    scopes: Array<NotificationScope>;
+};
+
+export type PushSettingsUpdate = {
+    mode: PushMode;
+};
+
+export type PushSettings = {
+    mode: PushMode;
+    relay: PushRelayStatus;
+};
+
+export type PushRelayStatus = {
+    /**
+     * not_used (mode is not official), not_configured (no relay URL, or no
+     * domain yet), pending (not registered yet), registered, blocked (the
+     * relay operator blocked this instance; see reason) or failing (the
+     * last attempt failed; see reason).
+     *
+     */
+    state: 'not_used' | 'not_configured' | 'pending' | 'registered' | 'blocked' | 'failing';
+    url?: string;
+    reason?: string;
+    checkedAt?: string;
+};
+
 /**
  * A permission, as listed in docs/permissions.md.
  */
@@ -7694,3 +7805,307 @@ export type JoinServerResponses = {
 };
 
 export type JoinServerResponse = JoinServerResponses[keyof JoinServerResponses];
+
+export type GetInstanceDiscoveryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/.well-known/nexus-chat';
+};
+
+export type GetInstanceDiscoveryResponses = {
+    /**
+     * The instance's keys.
+     */
+    200: InstanceDiscovery;
+};
+
+export type GetInstanceDiscoveryResponse = GetInstanceDiscoveryResponses[keyof GetInstanceDiscoveryResponses];
+
+export type GetPushConfigData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/push/config';
+};
+
+export type GetPushConfigErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type GetPushConfigError = GetPushConfigErrors[keyof GetPushConfigErrors];
+
+export type GetPushConfigResponses = {
+    /**
+     * The push configuration.
+     */
+    200: PushConfig;
+};
+
+export type GetPushConfigResponse = GetPushConfigResponses[keyof GetPushConfigResponses];
+
+export type DeletePushRegistrationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/push/registration';
+};
+
+export type DeletePushRegistrationErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type DeletePushRegistrationError = DeletePushRegistrationErrors[keyof DeletePushRegistrationErrors];
+
+export type DeletePushRegistrationResponses = {
+    /**
+     * Removed, or there was none.
+     */
+    204: void;
+};
+
+export type DeletePushRegistrationResponse = DeletePushRegistrationResponses[keyof DeletePushRegistrationResponses];
+
+export type SetPushRegistrationData = {
+    body: PushRegistration;
+    path?: never;
+    query?: never;
+    url: '/api/v1/push/registration';
+};
+
+export type SetPushRegistrationErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * The admin turned this way of receiving notifications off (`push_unavailable`).
+     */
+    409: Error;
+    /**
+     * One or more fields are invalid (`validation_failed`); `fields` lists them.
+     */
+    422: Error;
+};
+
+export type SetPushRegistrationError = SetPushRegistrationErrors[keyof SetPushRegistrationErrors];
+
+export type SetPushRegistrationResponses = {
+    /**
+     * Saved.
+     */
+    204: void;
+};
+
+export type SetPushRegistrationResponse = SetPushRegistrationResponses[keyof SetPushRegistrationResponses];
+
+export type GetNotificationPreferencesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/preferences';
+};
+
+export type GetNotificationPreferencesErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type GetNotificationPreferencesError = GetNotificationPreferencesErrors[keyof GetNotificationPreferencesErrors];
+
+export type GetNotificationPreferencesResponses = {
+    /**
+     * The preferences.
+     */
+    200: NotificationPreferences;
+};
+
+export type GetNotificationPreferencesResponse = GetNotificationPreferencesResponses[keyof GetNotificationPreferencesResponses];
+
+export type SetNotificationPreferencesData = {
+    body: NotificationPreferences;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/preferences';
+};
+
+export type SetNotificationPreferencesErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type SetNotificationPreferencesError = SetNotificationPreferencesErrors[keyof SetNotificationPreferencesErrors];
+
+export type SetNotificationPreferencesResponses = {
+    /**
+     * Saved.
+     */
+    204: void;
+};
+
+export type SetNotificationPreferencesResponse = SetNotificationPreferencesResponses[keyof SetNotificationPreferencesResponses];
+
+export type ListNotificationScopesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/scopes';
+};
+
+export type ListNotificationScopesErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type ListNotificationScopesError = ListNotificationScopesErrors[keyof ListNotificationScopesErrors];
+
+export type ListNotificationScopesResponses = {
+    /**
+     * The changed scopes; anything not listed notifies for all messages.
+     */
+    200: NotificationScopes;
+};
+
+export type ListNotificationScopesResponse = ListNotificationScopesResponses[keyof ListNotificationScopesResponses];
+
+export type ResetNotificationScopeData = {
+    body?: never;
+    path: {
+        kind: NotificationScopeKind;
+        scopeId: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/scopes/{kind}/{scopeId}';
+};
+
+export type ResetNotificationScopeErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type ResetNotificationScopeError = ResetNotificationScopeErrors[keyof ResetNotificationScopeErrors];
+
+export type ResetNotificationScopeResponses = {
+    /**
+     * Reset.
+     */
+    204: void;
+};
+
+export type ResetNotificationScopeResponse = ResetNotificationScopeResponses[keyof ResetNotificationScopeResponses];
+
+export type SetNotificationScopeData = {
+    body: NotificationScopeSetting;
+    path: {
+        kind: NotificationScopeKind;
+        scopeId: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/scopes/{kind}/{scopeId}';
+};
+
+export type SetNotificationScopeErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type SetNotificationScopeError = SetNotificationScopeErrors[keyof SetNotificationScopeErrors];
+
+export type SetNotificationScopeResponses = {
+    /**
+     * Saved.
+     */
+    204: void;
+};
+
+export type SetNotificationScopeResponse = SetNotificationScopeResponses[keyof SetNotificationScopeResponses];
+
+export type GetPushSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/push';
+};
+
+export type GetPushSettingsErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * Only instance admins may do this (`forbidden`).
+     */
+    403: Error;
+};
+
+export type GetPushSettingsError = GetPushSettingsErrors[keyof GetPushSettingsErrors];
+
+export type GetPushSettingsResponses = {
+    /**
+     * The push settings and status.
+     */
+    200: PushSettings;
+};
+
+export type GetPushSettingsResponse = GetPushSettingsResponses[keyof GetPushSettingsResponses];
+
+export type UpdatePushSettingsData = {
+    body: PushSettingsUpdate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/push';
+};
+
+export type UpdatePushSettingsErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * Only instance admins may do this (`forbidden`).
+     */
+    403: Error;
+};
+
+export type UpdatePushSettingsError = UpdatePushSettingsErrors[keyof UpdatePushSettingsErrors];
+
+export type UpdatePushSettingsResponses = {
+    /**
+     * Changed.
+     */
+    204: void;
+};
+
+export type UpdatePushSettingsResponse = UpdatePushSettingsResponses[keyof UpdatePushSettingsResponses];

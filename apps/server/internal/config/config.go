@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/mail"
 	"net/url"
 	"strconv"
@@ -52,6 +53,9 @@ type Config struct {
 	LogLevel slog.Level
 	// GroupDMMaxMembers is the largest group DM, counting its creator.
 	GroupDMMaxMembers int
+	// PushRelayURL is the push relay the store apps' notifications go
+	// through (docs/push-notifications.md); empty until one is configured.
+	PushRelayURL string
 }
 
 // Getenv looks up an environment variable. os.Getenv satisfies it; tests
@@ -89,12 +93,42 @@ func Load(getenv Getenv) (Config, error) {
 	collect(err)
 	config.DatabaseURL, err = databaseURL(getenv)
 	collect(err)
+	config.PushRelayURL, err = parsePushRelayURL(getenv("PUSH_RELAY_URL"))
+	collect(err)
 	collect(ValidateDomain(config.Domain))
 
 	if len(problems) > 0 {
 		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(problems...))
 	}
 	return config, nil
+}
+
+// parsePushRelayURL accepts an empty value or an https:// URL with no path,
+// query or credentials. Plain HTTP is allowed only for a loopback relay, for
+// development and tests.
+func parsePushRelayURL(value string) (string, error) {
+	value = strings.TrimSuffix(strings.TrimSpace(value), "/")
+	if value == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || !relayURLShape(parsed) {
+		return "", fmt.Errorf("PUSH_RELAY_URL %q must be an https:// URL such as https://push.example.com", value)
+	}
+	return value, nil
+}
+
+// relayURLShape accepts a bare origin: https, or http to a loopback host.
+func relayURLShape(parsed *url.URL) bool {
+	if parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" {
+		return false
+	}
+	return parsed.Scheme == "https" || (parsed.Scheme == "http" && isLoopbackHost(parsed.Hostname()))
+}
+
+func isLoopbackHost(host string) bool {
+	address := net.ParseIP(host)
+	return host == "localhost" || (address != nil && address.IsLoopback())
 }
 
 func parseAdminEmail(value string) (string, error) {

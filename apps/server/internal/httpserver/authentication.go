@@ -20,6 +20,7 @@ var publicOperations = map[string]bool{ //nolint:gochecknoglobals // constant lo
 	"GetReadiness":           true,
 	"GetSetupStatus":         true,
 	"GetInstanceInfo":        true,
+	"GetInstanceDiscovery":   true,
 	"CompleteSetup":          true,
 	"Login":                  true,
 	"Register":               true,

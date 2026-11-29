@@ -51,9 +51,11 @@ func TestLoadReadsEveryOptionalVariable(t *testing.T) {
 		"POSTGRES_DB":          "chatdb",
 		"POSTGRES_PASSWORD":    "p@ss word",
 		"GROUP_DM_MAX_MEMBERS": "40",
+		"PUSH_RELAY_URL":       "https://push.example.com/",
 	}))
 
 	require.NoError(t, err)
+	assert.Equal(t, "https://push.example.com", config.PushRelayURL)
 	assert.Equal(t, 40, config.GroupDMMaxMembers)
 	assert.Equal(t, "chat.example.com", config.Domain)
 	assert.Equal(t, 9000, config.HTTPPort)
@@ -125,4 +127,16 @@ func TestLoadNeverEchoesDatabasePassword(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "hunter2")
+}
+
+func TestPushRelayURL(t *testing.T) {
+	for _, value := range []string{"", "https://push.example.com", "http://localhost:8090", "http://127.0.0.1:8090/"} {
+		_, err := parsePushRelayURL(value)
+		require.NoError(t, err, value)
+	}
+	for _, value := range []string{"http://push.example.com", "https://push.example.com/v1", "https://user:pass@push.example.com",
+		"https://push.example.com?x=1", "https://", "ftp://push.example.com", "::bad"} {
+		_, err := parsePushRelayURL(value)
+		require.ErrorContains(t, err, "PUSH_RELAY_URL", value)
+	}
 }

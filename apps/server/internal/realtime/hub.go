@@ -191,3 +191,17 @@ func (hub *Hub) sendLocked(state *userState, eventType string, data any) {
 		})
 	}
 }
+
+// Active reports whether the user has an app open and in use right now:
+// connected, and not every connection idle. Such a user gets new messages
+// over the WebSocket and needs no push notification.
+func (hub *Hub) Active(userID uuid.UUID) bool {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	state, found := hub.users[userID]
+	if !found {
+		return false
+	}
+	input := hub.inputLocked(state)
+	return input.connected > 0 && !input.allIdle
+}

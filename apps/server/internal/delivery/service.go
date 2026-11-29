@@ -93,12 +93,33 @@ type Notifier interface {
 	ReadNotifier
 }
 
+// SentMessage describes a stored application message, for push
+// notifications. Archive is its archive copy, still encrypted.
+type SentMessage struct {
+	ConversationID uuid.UUID
+	SenderID       uuid.UUID
+	MessageID      *uuid.UUID
+	Archive        []byte
+	// ChannelID is set for a server channel's message, ThreadRootID for a
+	// thread reply.
+	ChannelID    *uuid.UUID
+	ThreadRootID *uuid.UUID
+}
+
+// Pusher sends notifications to members who are away. MessageSent must not
+// block: it is called while the sender waits.
+type Pusher interface {
+	MessageSent(ctx context.Context, sent SentMessage)
+}
+
 // Dependencies are what the service needs. DirectiveKey signs membership
 // directives; it is the instance's federation key, which is public.
 type Dependencies struct {
 	Store    deliveryStore
 	Members  Membership
 	Notifier Notifier
+	// Pusher is nil when notifications are not wired (some tests).
+	Pusher Pusher
 	// Channels answers what a user may do with a server channel's messages.
 	Channels     ChannelAccess
 	DirectiveKey ed25519.PrivateKey

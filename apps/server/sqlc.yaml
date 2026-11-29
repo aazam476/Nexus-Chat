@@ -152,3 +152,10 @@ sql:
       go:
         <<: *go-options
         out: internal/instanceadmin/store
+  - engine: postgresql
+    schema: internal/platform/database/migrations
+    queries: internal/push/store/queries.sql
+    gen:
+      go:
+        <<: *go-options
+        out: internal/push/store

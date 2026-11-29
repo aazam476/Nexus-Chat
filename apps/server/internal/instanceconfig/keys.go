@@ -27,4 +27,6 @@ const (
 	// KeyFederation is which instances this one federates with (JSON
 	// FederationPolicy); open to everyone but the blocked by default.
 	KeyFederation = "federation.policy"
+	// KeyPushMode is "official", "self_hosted" or "off" (JSON string).
+	KeyPushMode = "push.mode"
 )

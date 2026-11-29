@@ -117,3 +117,18 @@ func (fake *countingStatuses) calls() int {
 	defer fake.mutex.Unlock()
 	return fake.count
 }
+
+func TestActiveMeansConnectedAndNotIdle(t *testing.T) {
+	hub := NewHub(&testClock{now: testNow})
+	user := store.User{ID: uuid.New(), Status: "online"}
+	assert.False(t, hub.Active(user.ID), "not connected")
+
+	outbox := make(chan []byte, outboxSize)
+	session := hub.connect(user, link{outbox: outbox, kick: func() {}})
+	assert.True(t, hub.Active(user.ID))
+	hub.setIdle(session, true)
+	assert.False(t, hub.Active(user.ID), "every connection idle: the app is in the background")
+	hub.setIdle(session, false)
+	hub.disconnect(session, outbox)
+	assert.False(t, hub.Active(user.ID), "disconnected but still resumable")
+}

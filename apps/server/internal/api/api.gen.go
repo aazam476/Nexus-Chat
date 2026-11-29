@@ -175,6 +175,51 @@ func (e MlsMessageKind) Valid() bool {
 	}
 }
 
+// Defines values for NotificationLevel.
+const (
+	NotificationLevelAll      NotificationLevel = "all"
+	NotificationLevelMentions NotificationLevel = "mentions"
+	NotificationLevelNothing  NotificationLevel = "nothing"
+)
+
+// Valid indicates whether the value is a known member of the NotificationLevel enum.
+func (e NotificationLevel) Valid() bool {
+	switch e {
+	case NotificationLevelAll:
+		return true
+	case NotificationLevelMentions:
+		return true
+	case NotificationLevelNothing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationScopeKind.
+const (
+	NotificationScopeKindChannel      NotificationScopeKind = "channel"
+	NotificationScopeKindConversation NotificationScopeKind = "conversation"
+	NotificationScopeKindServer       NotificationScopeKind = "server"
+	NotificationScopeKindThread       NotificationScopeKind = "thread"
+)
+
+// Valid indicates whether the value is a known member of the NotificationScopeKind enum.
+func (e NotificationScopeKind) Valid() bool {
+	switch e {
+	case NotificationScopeKindChannel:
+		return true
+	case NotificationScopeKindConversation:
+		return true
+	case NotificationScopeKindServer:
+		return true
+	case NotificationScopeKindThread:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OverrideTargetKind.
 const (
 	OverrideTargetKindMember OverrideTargetKind = "member"
@@ -346,6 +391,75 @@ func (e PrivacySettingsWhoCanFriendRequest) Valid() bool {
 	case PrivacySettingsWhoCanFriendRequestNobody:
 		return true
 	case PrivacySettingsWhoCanFriendRequestServerMembers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PushMode.
+const (
+	PushModeOff        PushMode = "off"
+	PushModeOfficial   PushMode = "official"
+	PushModeSelfHosted PushMode = "self_hosted"
+)
+
+// Valid indicates whether the value is a known member of the PushMode enum.
+func (e PushMode) Valid() bool {
+	switch e {
+	case PushModeOff:
+		return true
+	case PushModeOfficial:
+		return true
+	case PushModeSelfHosted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PushRegistrationKind.
+const (
+	PushRegistrationKindRelay   PushRegistrationKind = "relay"
+	PushRegistrationKindWebpush PushRegistrationKind = "webpush"
+)
+
+// Valid indicates whether the value is a known member of the PushRegistrationKind enum.
+func (e PushRegistrationKind) Valid() bool {
+	switch e {
+	case PushRegistrationKindRelay:
+		return true
+	case PushRegistrationKindWebpush:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PushRelayStatusState.
+const (
+	PushRelayStatusStateBlocked       PushRelayStatusState = "blocked"
+	PushRelayStatusStateFailing       PushRelayStatusState = "failing"
+	PushRelayStatusStateNotConfigured PushRelayStatusState = "not_configured"
+	PushRelayStatusStateNotUsed       PushRelayStatusState = "not_used"
+	PushRelayStatusStatePending       PushRelayStatusState = "pending"
+	PushRelayStatusStateRegistered    PushRelayStatusState = "registered"
+)
+
+// Valid indicates whether the value is a known member of the PushRelayStatusState enum.
+func (e PushRelayStatusState) Valid() bool {
+	switch e {
+	case PushRelayStatusStateBlocked:
+		return true
+	case PushRelayStatusStateFailing:
+		return true
+	case PushRelayStatusStateNotConfigured:
+		return true
+	case PushRelayStatusStateNotUsed:
+		return true
+	case PushRelayStatusStatePending:
+		return true
+	case PushRelayStatusStateRegistered:
 		return true
 	default:
 		return false
@@ -1016,6 +1130,14 @@ type InstallTlsCertificateRequest struct {
 	PrivateKey string `json:"privateKey"`
 }
 
+// InstanceDiscovery defines model for InstanceDiscovery.
+type InstanceDiscovery struct {
+	// Domain The public domain, when one is set.
+	Domain   *string `json:"domain,omitempty"`
+	PushKey  string  `json:"push_key"`
+	VapidKey string  `json:"vapid_key"`
+}
+
 // InstanceInfo defines model for InstanceInfo.
 type InstanceInfo struct {
 	// Domain The public domain, once one is set.
@@ -1283,6 +1405,42 @@ type NewServerInvite struct {
 	MaxUses *int32 `json:"maxUses,omitempty"`
 }
 
+// NotificationLevel defines model for NotificationLevel.
+type NotificationLevel string
+
+// NotificationPreferences defines model for NotificationPreferences.
+type NotificationPreferences struct {
+	// Dnd Do not disturb; no notifications while on.
+	Dnd bool `json:"dnd"`
+
+	// ShowPreview Whether notifications show the message; applied by the device.
+	ShowPreview bool `json:"showPreview"`
+}
+
+// NotificationScope defines model for NotificationScope.
+type NotificationScope struct {
+	Kind       NotificationScopeKind `json:"kind"`
+	Level      NotificationLevel     `json:"level"`
+	MutedUntil *time.Time            `json:"mutedUntil,omitempty"`
+	ScopeId    openapi_types.UUID    `json:"scopeId"`
+}
+
+// NotificationScopeKind defines model for NotificationScopeKind.
+type NotificationScopeKind string
+
+// NotificationScopeSetting defines model for NotificationScopeSetting.
+type NotificationScopeSetting struct {
+	Level NotificationLevel `json:"level"`
+
+	// MutedUntil No notifications until then.
+	MutedUntil *time.Time `json:"mutedUntil,omitempty"`
+}
+
+// NotificationScopes defines model for NotificationScopes.
+type NotificationScopes struct {
+	Scopes []NotificationScope `json:"scopes"`
+}
+
 // OidcProvider defines model for OidcProvider.
 type OidcProvider struct {
 	// AllowSignup Whether a first sign-in creates an account (following the registration mode).
@@ -1362,6 +1520,87 @@ type PublishedIdentity struct {
 	// `nexus-chat self-signing key v1` and the self-signing key, each
 	// preceded by its length as 4 bytes, big-endian.
 	SelfSigningSignature []byte `json:"selfSigningSignature"`
+}
+
+// PushConfig defines model for PushConfig.
+type PushConfig struct {
+	// InstancePushKey The instance's relay key, unpadded base64url; handles are bound to it.
+	InstancePushKey string `json:"instancePushKey"`
+
+	// Mode official: the store apps get notifications through the push relay and
+	// browsers through Web Push. self_hosted: only Web Push (browsers, and
+	// Android with a UnifiedPush distributor); no relay. off: no
+	// notifications.
+	Mode PushMode `json:"mode"`
+
+	// RelayUrl Set when the official relay can be used (mode official, a relay URL and a domain configured).
+	RelayUrl *string `json:"relayUrl,omitempty"`
+
+	// VapidPublicKey The Web Push application server key, unpadded base64url.
+	VapidPublicKey string `json:"vapidPublicKey"`
+}
+
+// PushMode official: the store apps get notifications through the push relay and
+// browsers through Web Push. self_hosted: only Web Push (browsers, and
+// Android with a UnifiedPush distributor); no relay. off: no
+// notifications.
+type PushMode string
+
+// PushRegistration defines model for PushRegistration.
+type PushRegistration struct {
+	// Auth The subscription's 16-byte authentication secret, unpadded base64url; with kind webpush.
+	Auth *string `json:"auth,omitempty"`
+
+	// Endpoint The push service URL (RFC 8030); with kind webpush.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Handle The relay handle; with kind relay.
+	Handle *string              `json:"handle,omitempty"`
+	Kind   PushRegistrationKind `json:"kind"`
+
+	// P256dh The subscription's P-256 public key, unpadded base64url; with kind webpush.
+	P256dh *string `json:"p256dh,omitempty"`
+}
+
+// PushRegistrationKind defines model for PushRegistration.Kind.
+type PushRegistrationKind string
+
+// PushRelayStatus defines model for PushRelayStatus.
+type PushRelayStatus struct {
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+	Reason    *string    `json:"reason,omitempty"`
+
+	// State not_used (mode is not official), not_configured (no relay URL, or no
+	// domain yet), pending (not registered yet), registered, blocked (the
+	// relay operator blocked this instance; see reason) or failing (the
+	// last attempt failed; see reason).
+	State PushRelayStatusState `json:"state"`
+	Url   *string              `json:"url,omitempty"`
+}
+
+// PushRelayStatusState not_used (mode is not official), not_configured (no relay URL, or no
+// domain yet), pending (not registered yet), registered, blocked (the
+// relay operator blocked this instance; see reason) or failing (the
+// last attempt failed; see reason).
+type PushRelayStatusState string
+
+// PushSettings defines model for PushSettings.
+type PushSettings struct {
+	// Mode official: the store apps get notifications through the push relay and
+	// browsers through Web Push. self_hosted: only Web Push (browsers, and
+	// Android with a UnifiedPush distributor); no relay. off: no
+	// notifications.
+	Mode  PushMode        `json:"mode"`
+	Relay PushRelayStatus `json:"relay"`
+}
+
+// PushSettingsUpdate defines model for PushSettingsUpdate.
+type PushSettingsUpdate struct {
+	// Mode official: the store apps get notifications through the push relay and
+	// browsers through Web Push. self_hosted: only Web Push (browsers, and
+	// Android with a UnifiedPush distributor); no relay. off: no
+	// notifications.
+	Mode PushMode `json:"mode"`
 }
 
 // ReadMark defines model for ReadMark.
@@ -2061,6 +2300,9 @@ type UpdateOidcProviderJSONRequestBody = UpdateOidcProviderRequest
 // UpdatePreviewSettingsJSONRequestBody defines body for UpdatePreviewSettings for application/json ContentType.
 type UpdatePreviewSettingsJSONRequestBody = PreviewSettings
 
+// UpdatePushSettingsJSONRequestBody defines body for UpdatePushSettings for application/json ContentType.
+type UpdatePushSettingsJSONRequestBody = PushSettingsUpdate
+
 // UpdateRegistrationSettingsJSONRequestBody defines body for UpdateRegistrationSettings for application/json ContentType.
 type UpdateRegistrationSettingsJSONRequestBody = RegistrationSettings
 
@@ -2169,8 +2411,17 @@ type PutWrappedBackupKeyJSONRequestBody = WrappedBackupKeyUpload
 // UploadKeyPackagesJSONRequestBody defines body for UploadKeyPackages for application/json ContentType.
 type UploadKeyPackagesJSONRequestBody = KeyPackageUpload
 
+// SetNotificationPreferencesJSONRequestBody defines body for SetNotificationPreferences for application/json ContentType.
+type SetNotificationPreferencesJSONRequestBody = NotificationPreferences
+
+// SetNotificationScopeJSONRequestBody defines body for SetNotificationScope for application/json ContentType.
+type SetNotificationScopeJSONRequestBody = NotificationScopeSetting
+
 // UpdatePrivacySettingsJSONRequestBody defines body for UpdatePrivacySettings for application/json ContentType.
 type UpdatePrivacySettingsJSONRequestBody = PrivacySettings
+
+// SetPushRegistrationJSONRequestBody defines body for SetPushRegistration for application/json ContentType.
+type SetPushRegistrationJSONRequestBody = PushRegistration
 
 // SubmitReportJSONRequestBody defines body for SubmitReport for application/json ContentType.
 type SubmitReportJSONRequestBody = NewReport
@@ -2234,6 +2485,9 @@ type SetStatusJSONRequestBody = SetStatusRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetInstanceDiscovery The instance's public keys
+	// (GET /.well-known/nexus-chat)
+	GetInstanceDiscovery(w http.ResponseWriter, r *http.Request)
 	// GetFederationSettings Which instances this one federates with
 	// (GET /api/v1/admin/federation)
 	GetFederationSettings(w http.ResponseWriter, r *http.Request)
@@ -2273,6 +2527,12 @@ type ServerInterface interface {
 	// UpdatePreviewSettings Turn the link preview proxy on or off
 	// (PUT /api/v1/admin/previews)
 	UpdatePreviewSettings(w http.ResponseWriter, r *http.Request)
+	// GetPushSettings How the instance sends notifications, and the relay's answer
+	// (GET /api/v1/admin/push)
+	GetPushSettings(w http.ResponseWriter, r *http.Request)
+	// UpdatePushSettings Change how the instance sends notifications
+	// (PUT /api/v1/admin/push)
+	UpdatePushSettings(w http.ResponseWriter, r *http.Request)
 	// GetRegistrationSettings Who may sign up
 	// (GET /api/v1/admin/registration)
 	GetRegistrationSettings(w http.ResponseWriter, r *http.Request)
@@ -2558,12 +2818,36 @@ type ServerInterface interface {
 	// GetLinkPreviewImage Fetch a preview's image through the instance
 	// (GET /api/v1/link-previews/image)
 	GetLinkPreviewImage(w http.ResponseWriter, r *http.Request, params GetLinkPreviewImageParams)
+	// GetNotificationPreferences The user's notification preferences
+	// (GET /api/v1/notifications/preferences)
+	GetNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// SetNotificationPreferences Change the user's notification preferences
+	// (PUT /api/v1/notifications/preferences)
+	SetNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// ListNotificationScopes Every DM, group, server, channel and thread whose notifications the user changed
+	// (GET /api/v1/notifications/scopes)
+	ListNotificationScopes(w http.ResponseWriter, r *http.Request)
+	// ResetNotificationScope Go back to notifying for all messages
+	// (DELETE /api/v1/notifications/scopes/{kind}/{scopeId})
+	ResetNotificationScope(w http.ResponseWriter, r *http.Request, kind NotificationScopeKind, scopeId openapi_types.UUID)
+	// SetNotificationScope Notify for all messages, mentions only or nothing, optionally muting for a while
+	// (PUT /api/v1/notifications/scopes/{kind}/{scopeId})
+	SetNotificationScope(w http.ResponseWriter, r *http.Request, kind NotificationScopeKind, scopeId openapi_types.UUID)
 	// GetPrivacySettings Who may DM you or send you friend requests
 	// (GET /api/v1/privacy)
 	GetPrivacySettings(w http.ResponseWriter, r *http.Request)
 	// UpdatePrivacySettings Change who may DM you or send you friend requests
 	// (PUT /api/v1/privacy)
 	UpdatePrivacySettings(w http.ResponseWriter, r *http.Request)
+	// GetPushConfig How this device can receive notifications
+	// (GET /api/v1/push/config)
+	GetPushConfig(w http.ResponseWriter, r *http.Request)
+	// DeletePushRegistration Stop notifications on this device
+	// (DELETE /api/v1/push/registration)
+	DeletePushRegistration(w http.ResponseWriter, r *http.Request)
+	// SetPushRegistration Where this device receives notifications
+	// (PUT /api/v1/push/registration)
+	SetPushRegistration(w http.ResponseWriter, r *http.Request)
 	// ListReadStates Read position and unread count of each of the caller's conversations
 	// (GET /api/v1/read-state)
 	ListReadStates(w http.ResponseWriter, r *http.Request)
@@ -2763,6 +3047,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetInstanceDiscovery operation middleware
+func (siw *ServerInterfaceWrapper) GetInstanceDiscovery(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstanceDiscovery(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetFederationSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetFederationSettings(w http.ResponseWriter, r *http.Request) {
@@ -2973,6 +3271,34 @@ func (siw *ServerInterfaceWrapper) UpdatePreviewSettings(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdatePreviewSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPushSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetPushSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPushSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePushSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePushSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePushSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5099,6 +5425,118 @@ func (siw *ServerInterfaceWrapper) GetLinkPreviewImage(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) SetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotificationScopes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotificationScopes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotificationScopes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetNotificationScope operation middleware
+func (siw *ServerInterfaceWrapper) ResetNotificationScope(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind NotificationScopeKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetNotificationScope(w, r, kind, scopeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNotificationScope operation middleware
+func (siw *ServerInterfaceWrapper) SetNotificationScope(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind NotificationScopeKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNotificationScope(w, r, kind, scopeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPrivacySettings operation middleware
 func (siw *ServerInterfaceWrapper) GetPrivacySettings(w http.ResponseWriter, r *http.Request) {
 
@@ -5118,6 +5556,48 @@ func (siw *ServerInterfaceWrapper) UpdatePrivacySettings(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdatePrivacySettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPushConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetPushConfig(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPushConfig(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePushRegistration operation middleware
+func (siw *ServerInterfaceWrapper) DeletePushRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePushRegistration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPushRegistration operation middleware
+func (siw *ServerInterfaceWrapper) SetPushRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPushRegistration(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7445,6 +7925,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/emoji/{emojiId}", wrapper.GetEmoji)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/invites/{code}", wrapper.PreviewInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/invites/{code}/join", wrapper.JoinServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/.well-known/nexus-chat", wrapper.GetInstanceDiscovery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/push/config", wrapper.GetPushConfig)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/push/registration", wrapper.DeletePushRegistration)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/push/registration", wrapper.SetPushRegistration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/notifications/preferences", wrapper.GetNotificationPreferences)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/notifications/preferences", wrapper.SetNotificationPreferences)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/notifications/scopes", wrapper.ListNotificationScopes)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/notifications/scopes/{kind}/{scopeId}", wrapper.ResetNotificationScope)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/notifications/scopes/{kind}/{scopeId}", wrapper.SetNotificationScope)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/admin/push", wrapper.GetPushSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/admin/push", wrapper.UpdatePushSettings)
 
 	return m
 }
@@ -7468,6 +7959,27 @@ type UnauthorizedJSONResponse Error
 type ValidationFailedJSONResponse Error
 
 type WebAuthnUnavailableJSONResponse Error
+
+type GetInstanceDiscoveryRequestObject struct {
+}
+
+type GetInstanceDiscoveryResponseObject interface {
+	VisitGetInstanceDiscoveryResponse(w http.ResponseWriter) error
+}
+
+type GetInstanceDiscovery200JSONResponse InstanceDiscovery
+
+func (response GetInstanceDiscovery200JSONResponse) VisitGetInstanceDiscoveryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetFederationSettingsRequestObject struct {
 }
@@ -8304,6 +8816,113 @@ func (response UpdatePreviewSettings401JSONResponse) VisitUpdatePreviewSettingsR
 type UpdatePreviewSettings403JSONResponse struct{ ForbiddenJSONResponse }
 
 func (response UpdatePreviewSettings403JSONResponse) VisitUpdatePreviewSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushSettingsRequestObject struct {
+}
+
+type GetPushSettingsResponseObject interface {
+	VisitGetPushSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetPushSettings200JSONResponse PushSettings
+
+func (response GetPushSettings200JSONResponse) VisitGetPushSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPushSettings401JSONResponse) VisitGetPushSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetPushSettings403JSONResponse) VisitGetPushSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePushSettingsRequestObject struct {
+	Body *UpdatePushSettingsJSONRequestBody
+}
+
+type UpdatePushSettingsResponseObject interface {
+	VisitUpdatePushSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdatePushSettings204Response struct {
+}
+
+func (response UpdatePushSettings204Response) VisitUpdatePushSettingsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdatePushSettings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdatePushSettings400JSONResponse) VisitUpdatePushSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePushSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdatePushSettings401JSONResponse) VisitUpdatePushSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePushSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdatePushSettings403JSONResponse) VisitUpdatePushSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14784,6 +15403,197 @@ func (response GetLinkPreviewImage502JSONResponse) VisitGetLinkPreviewImageRespo
 	return err
 }
 
+type GetNotificationPreferencesRequestObject struct {
+}
+
+type GetNotificationPreferencesResponseObject interface {
+	VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationPreferences200JSONResponse NotificationPreferences
+
+func (response GetNotificationPreferences200JSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetNotificationPreferences401JSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNotificationPreferencesRequestObject struct {
+	Body *SetNotificationPreferencesJSONRequestBody
+}
+
+type SetNotificationPreferencesResponseObject interface {
+	VisitSetNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type SetNotificationPreferences204Response struct {
+}
+
+func (response SetNotificationPreferences204Response) VisitSetNotificationPreferencesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetNotificationPreferences400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetNotificationPreferences400JSONResponse) VisitSetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNotificationPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetNotificationPreferences401JSONResponse) VisitSetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationScopesRequestObject struct {
+}
+
+type ListNotificationScopesResponseObject interface {
+	VisitListNotificationScopesResponse(w http.ResponseWriter) error
+}
+
+type ListNotificationScopes200JSONResponse NotificationScopes
+
+func (response ListNotificationScopes200JSONResponse) VisitListNotificationScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationScopes401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListNotificationScopes401JSONResponse) VisitListNotificationScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetNotificationScopeRequestObject struct {
+	Kind    NotificationScopeKind `json:"kind"`
+	ScopeId openapi_types.UUID    `json:"scopeId"`
+}
+
+type ResetNotificationScopeResponseObject interface {
+	VisitResetNotificationScopeResponse(w http.ResponseWriter) error
+}
+
+type ResetNotificationScope204Response struct {
+}
+
+func (response ResetNotificationScope204Response) VisitResetNotificationScopeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetNotificationScope401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResetNotificationScope401JSONResponse) VisitResetNotificationScopeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNotificationScopeRequestObject struct {
+	Kind    NotificationScopeKind `json:"kind"`
+	ScopeId openapi_types.UUID    `json:"scopeId"`
+	Body    *SetNotificationScopeJSONRequestBody
+}
+
+type SetNotificationScopeResponseObject interface {
+	VisitSetNotificationScopeResponse(w http.ResponseWriter) error
+}
+
+type SetNotificationScope204Response struct {
+}
+
+func (response SetNotificationScope204Response) VisitSetNotificationScopeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetNotificationScope400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetNotificationScope400JSONResponse) VisitSetNotificationScopeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNotificationScope401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetNotificationScope401JSONResponse) VisitSetNotificationScopeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPrivacySettingsRequestObject struct {
 }
 
@@ -14859,6 +15669,142 @@ func (response UpdatePrivacySettings401JSONResponse) VisitUpdatePrivacySettingsR
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushConfigRequestObject struct {
+}
+
+type GetPushConfigResponseObject interface {
+	VisitGetPushConfigResponse(w http.ResponseWriter) error
+}
+
+type GetPushConfig200JSONResponse PushConfig
+
+func (response GetPushConfig200JSONResponse) VisitGetPushConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushConfig401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPushConfig401JSONResponse) VisitGetPushConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePushRegistrationRequestObject struct {
+}
+
+type DeletePushRegistrationResponseObject interface {
+	VisitDeletePushRegistrationResponse(w http.ResponseWriter) error
+}
+
+type DeletePushRegistration204Response struct {
+}
+
+func (response DeletePushRegistration204Response) VisitDeletePushRegistrationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePushRegistration401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeletePushRegistration401JSONResponse) VisitDeletePushRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPushRegistrationRequestObject struct {
+	Body *SetPushRegistrationJSONRequestBody
+}
+
+type SetPushRegistrationResponseObject interface {
+	VisitSetPushRegistrationResponse(w http.ResponseWriter) error
+}
+
+type SetPushRegistration204Response struct {
+}
+
+func (response SetPushRegistration204Response) VisitSetPushRegistrationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetPushRegistration400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetPushRegistration400JSONResponse) VisitSetPushRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPushRegistration401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetPushRegistration401JSONResponse) VisitSetPushRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPushRegistration409JSONResponse Error
+
+func (response SetPushRegistration409JSONResponse) VisitSetPushRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPushRegistration422JSONResponse struct{ ValidationFailedJSONResponse }
+
+func (response SetPushRegistration422JSONResponse) VisitSetPushRegistrationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -19482,6 +20428,9 @@ func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.Res
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetInstanceDiscovery The instance's public keys
+	// (GET /.well-known/nexus-chat)
+	GetInstanceDiscovery(ctx context.Context, request GetInstanceDiscoveryRequestObject) (GetInstanceDiscoveryResponseObject, error)
 	// GetFederationSettings Which instances this one federates with
 	// (GET /api/v1/admin/federation)
 	GetFederationSettings(ctx context.Context, request GetFederationSettingsRequestObject) (GetFederationSettingsResponseObject, error)
@@ -19521,6 +20470,12 @@ type StrictServerInterface interface {
 	// UpdatePreviewSettings Turn the link preview proxy on or off
 	// (PUT /api/v1/admin/previews)
 	UpdatePreviewSettings(ctx context.Context, request UpdatePreviewSettingsRequestObject) (UpdatePreviewSettingsResponseObject, error)
+	// GetPushSettings How the instance sends notifications, and the relay's answer
+	// (GET /api/v1/admin/push)
+	GetPushSettings(ctx context.Context, request GetPushSettingsRequestObject) (GetPushSettingsResponseObject, error)
+	// UpdatePushSettings Change how the instance sends notifications
+	// (PUT /api/v1/admin/push)
+	UpdatePushSettings(ctx context.Context, request UpdatePushSettingsRequestObject) (UpdatePushSettingsResponseObject, error)
 	// GetRegistrationSettings Who may sign up
 	// (GET /api/v1/admin/registration)
 	GetRegistrationSettings(ctx context.Context, request GetRegistrationSettingsRequestObject) (GetRegistrationSettingsResponseObject, error)
@@ -19806,12 +20761,36 @@ type StrictServerInterface interface {
 	// GetLinkPreviewImage Fetch a preview's image through the instance
 	// (GET /api/v1/link-previews/image)
 	GetLinkPreviewImage(ctx context.Context, request GetLinkPreviewImageRequestObject) (GetLinkPreviewImageResponseObject, error)
+	// GetNotificationPreferences The user's notification preferences
+	// (GET /api/v1/notifications/preferences)
+	GetNotificationPreferences(ctx context.Context, request GetNotificationPreferencesRequestObject) (GetNotificationPreferencesResponseObject, error)
+	// SetNotificationPreferences Change the user's notification preferences
+	// (PUT /api/v1/notifications/preferences)
+	SetNotificationPreferences(ctx context.Context, request SetNotificationPreferencesRequestObject) (SetNotificationPreferencesResponseObject, error)
+	// ListNotificationScopes Every DM, group, server, channel and thread whose notifications the user changed
+	// (GET /api/v1/notifications/scopes)
+	ListNotificationScopes(ctx context.Context, request ListNotificationScopesRequestObject) (ListNotificationScopesResponseObject, error)
+	// ResetNotificationScope Go back to notifying for all messages
+	// (DELETE /api/v1/notifications/scopes/{kind}/{scopeId})
+	ResetNotificationScope(ctx context.Context, request ResetNotificationScopeRequestObject) (ResetNotificationScopeResponseObject, error)
+	// SetNotificationScope Notify for all messages, mentions only or nothing, optionally muting for a while
+	// (PUT /api/v1/notifications/scopes/{kind}/{scopeId})
+	SetNotificationScope(ctx context.Context, request SetNotificationScopeRequestObject) (SetNotificationScopeResponseObject, error)
 	// GetPrivacySettings Who may DM you or send you friend requests
 	// (GET /api/v1/privacy)
 	GetPrivacySettings(ctx context.Context, request GetPrivacySettingsRequestObject) (GetPrivacySettingsResponseObject, error)
 	// UpdatePrivacySettings Change who may DM you or send you friend requests
 	// (PUT /api/v1/privacy)
 	UpdatePrivacySettings(ctx context.Context, request UpdatePrivacySettingsRequestObject) (UpdatePrivacySettingsResponseObject, error)
+	// GetPushConfig How this device can receive notifications
+	// (GET /api/v1/push/config)
+	GetPushConfig(ctx context.Context, request GetPushConfigRequestObject) (GetPushConfigResponseObject, error)
+	// DeletePushRegistration Stop notifications on this device
+	// (DELETE /api/v1/push/registration)
+	DeletePushRegistration(ctx context.Context, request DeletePushRegistrationRequestObject) (DeletePushRegistrationResponseObject, error)
+	// SetPushRegistration Where this device receives notifications
+	// (PUT /api/v1/push/registration)
+	SetPushRegistration(ctx context.Context, request SetPushRegistrationRequestObject) (SetPushRegistrationResponseObject, error)
 	// ListReadStates Read position and unread count of each of the caller's conversations
 	// (GET /api/v1/read-state)
 	ListReadStates(ctx context.Context, request ListReadStatesRequestObject) (ListReadStatesResponseObject, error)
@@ -20040,6 +21019,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetInstanceDiscovery operation middleware
+func (sh *strictHandler) GetInstanceDiscovery(w http.ResponseWriter, r *http.Request) {
+	var request GetInstanceDiscoveryRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetInstanceDiscovery(ctx, request.(GetInstanceDiscoveryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInstanceDiscovery")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInstanceDiscoveryResponseObject); ok {
+		if err := validResponse.VisitGetInstanceDiscoveryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetFederationSettings operation middleware
@@ -20395,6 +21398,61 @@ func (sh *strictHandler) UpdatePreviewSettings(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdatePreviewSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdatePreviewSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPushSettings operation middleware
+func (sh *strictHandler) GetPushSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetPushSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPushSettings(ctx, request.(GetPushSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPushSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPushSettingsResponseObject); ok {
+		if err := validResponse.VisitGetPushSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePushSettings operation middleware
+func (sh *strictHandler) UpdatePushSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdatePushSettingsRequestObject
+
+	var body UpdatePushSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdatePushSettings(ctx, request.(UpdatePushSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePushSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePushSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdatePushSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23041,6 +24099,146 @@ func (sh *strictHandler) GetLinkPreviewImage(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetNotificationPreferences operation middleware
+func (sh *strictHandler) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request GetNotificationPreferencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetNotificationPreferences(ctx, request.(GetNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitGetNotificationPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetNotificationPreferences operation middleware
+func (sh *strictHandler) SetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request SetNotificationPreferencesRequestObject
+
+	var body SetNotificationPreferencesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetNotificationPreferences(ctx, request.(SetNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitSetNotificationPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotificationScopes operation middleware
+func (sh *strictHandler) ListNotificationScopes(w http.ResponseWriter, r *http.Request) {
+	var request ListNotificationScopesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListNotificationScopes(ctx, request.(ListNotificationScopesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotificationScopes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationScopesResponseObject); ok {
+		if err := validResponse.VisitListNotificationScopesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetNotificationScope operation middleware
+func (sh *strictHandler) ResetNotificationScope(w http.ResponseWriter, r *http.Request, kind NotificationScopeKind, scopeId openapi_types.UUID) {
+	var request ResetNotificationScopeRequestObject
+
+	request.Kind = kind
+	request.ScopeId = scopeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetNotificationScope(ctx, request.(ResetNotificationScopeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetNotificationScope")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetNotificationScopeResponseObject); ok {
+		if err := validResponse.VisitResetNotificationScopeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetNotificationScope operation middleware
+func (sh *strictHandler) SetNotificationScope(w http.ResponseWriter, r *http.Request, kind NotificationScopeKind, scopeId openapi_types.UUID) {
+	var request SetNotificationScopeRequestObject
+
+	request.Kind = kind
+	request.ScopeId = scopeId
+
+	var body SetNotificationScopeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetNotificationScope(ctx, request.(SetNotificationScopeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetNotificationScope")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetNotificationScopeResponseObject); ok {
+		if err := validResponse.VisitSetNotificationScopeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPrivacySettings operation middleware
 func (sh *strictHandler) GetPrivacySettings(w http.ResponseWriter, r *http.Request) {
 	var request GetPrivacySettingsRequestObject
@@ -23089,6 +24287,85 @@ func (sh *strictHandler) UpdatePrivacySettings(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdatePrivacySettingsResponseObject); ok {
 		if err := validResponse.VisitUpdatePrivacySettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPushConfig operation middleware
+func (sh *strictHandler) GetPushConfig(w http.ResponseWriter, r *http.Request) {
+	var request GetPushConfigRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPushConfig(ctx, request.(GetPushConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPushConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPushConfigResponseObject); ok {
+		if err := validResponse.VisitGetPushConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePushRegistration operation middleware
+func (sh *strictHandler) DeletePushRegistration(w http.ResponseWriter, r *http.Request) {
+	var request DeletePushRegistrationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeletePushRegistration(ctx, request.(DeletePushRegistrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePushRegistration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePushRegistrationResponseObject); ok {
+		if err := validResponse.VisitDeletePushRegistrationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPushRegistration operation middleware
+func (sh *strictHandler) SetPushRegistration(w http.ResponseWriter, r *http.Request) {
+	var request SetPushRegistrationRequestObject
+
+	var body SetPushRegistrationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetPushRegistration(ctx, request.(SetPushRegistrationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPushRegistration")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPushRegistrationResponseObject); ok {
+		if err := validResponse.VisitSetPushRegistrationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

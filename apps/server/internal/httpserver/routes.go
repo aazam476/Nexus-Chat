@@ -24,6 +24,7 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/linkpreview"
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/clientip"
 	"github.com/aazam476/nexus-chat/apps/server/internal/profiles"
+	"github.com/aazam476/nexus-chat/apps/server/internal/push"
 	"github.com/aazam476/nexus-chat/apps/server/internal/registration"
 	"github.com/aazam476/nexus-chat/apps/server/internal/reports"
 	"github.com/aazam476/nexus-chat/apps/server/internal/servers"
@@ -48,6 +49,7 @@ type Features struct {
 	KeyPackages   *keypackages.Handler
 	OIDC          *oidc.Handler
 	Profiles      *profiles.Handler
+	Push          *push.Handler
 	Registration  *registration.Handler
 	Reports       *reports.Handler
 	Servers       *servers.Handler
@@ -87,6 +89,7 @@ type (
 	linkPreviewHandler   = linkpreview.Handler
 	oidcHandler          = oidc.Handler
 	profilesHandler      = profiles.Handler
+	pushHandler          = push.Handler
 	registrationHandler  = registration.Handler
 	reportsHandler       = reports.Handler
 	serversHandler       = servers.Handler
@@ -113,6 +116,7 @@ type handlers struct {
 	*linkPreviewHandler
 	*oidcHandler
 	*profilesHandler
+	*pushHandler
 	*registrationHandler
 	*reportsHandler
 	*serversHandler
@@ -136,7 +140,7 @@ func NewHandler(features Features, options Options) http.Handler {
 			registrationHandler: features.Registration, setupHandler: features.Setup, serversHandler: features.Servers,
 			socialHandler: features.Social, conversationsHandler: features.Conversations, deliveryHandler: features.Delivery,
 			attachmentsHandler: features.Attachments, linkPreviewHandler: features.LinkPreviews, reportsHandler: features.Reports,
-			instanceAdminHandler: features.InstanceAdmin,
+			instanceAdminHandler: features.InstanceAdmin, pushHandler: features.Push,
 		},
 		[]api.StrictMiddlewareFunc{requireSession(options.Authenticator, options.Logger)},
 		api.StrictHTTPServerOptions{

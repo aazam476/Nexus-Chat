@@ -223,3 +223,33 @@ decrypting.
   build and sign your own copy of the iOS app with your own Apple Developer
   account and APNs key, and run `apps/push-relay` yourself. Without push, the
   iOS app still receives messages whenever it is open.
+
+## 7. The instance's side (`apps/server/internal/push`)
+
+- **Keys.** `GET /.well-known/nexus-chat` publishes `push_key` (the Ed25519
+  key that signs relay requests) and `vapid_key` (the Web Push application
+  server key). Both are generated at first boot.
+- **Registering with the relay.** When the mode is "official relay",
+  `PUSH_RELAY_URL` is set and the instance has a domain, it registers at
+  startup and then every hour (harmless when already registered). The Admin
+  panel shows the relay's last answer: registered, blocked (with the
+  operator's reason) or failing (with the error).
+- **Devices.** `GET /api/v1/push/config` tells a device what it can use;
+  `PUT /api/v1/push/registration` saves its relay handle or Web Push
+  subscription, one per session. Logging out deletes the session, and a
+  database trigger queues its relay handle for a signed `DELETE` at the
+  relay, as does replacing the registration or leaving the relay mode.
+  Web Push endpoints must be `https`, and the instance only connects to
+  public addresses for them, since any user picks the endpoint.
+- **When pushes go out.** For each stored application message, members
+  other than the sender get a push unless an app of theirs is open and in
+  use, they turned on do not disturb, or their most specific setting for
+  the message (thread, then channel, then DM or group, then server) is
+  "nothing" or a mute that has not run out. "Mentions only" is left to the
+  device: only it can read the message. Pushes are queued in memory and sent
+  by a background worker, so sending a message never waits for them.
+- **Payload.** The archive copy (format §2.4) when it fits in 3,072 bytes,
+  otherwise a `fetch` pointer. A message sent without an archive copy gets
+  a `fetch` with an all-zero message ID: fetch the latest.
+- **Answers.** A handle the relay no longer knows, and a Web Push
+  subscription the push service reports gone (404 or 410), are deleted.

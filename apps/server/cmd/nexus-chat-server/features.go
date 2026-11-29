@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	accountsstore "github.com/aazam476/nexus-chat/apps/server/internal/accounts/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/admin"
 	"github.com/aazam476/nexus-chat/apps/server/internal/attachments"
 	attachmentsstore "github.com/aazam476/nexus-chat/apps/server/internal/attachments/store"
@@ -31,6 +32,7 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/filestore"
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/ratelimit"
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/secretbox"
+	"github.com/aazam476/nexus-chat/apps/server/internal/push"
 	"github.com/aazam476/nexus-chat/apps/server/internal/servers"
 	serversstore "github.com/aazam476/nexus-chat/apps/server/internal/servers/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/social"
@@ -75,11 +77,26 @@ func (app *application) addEncryptionFeatures(features *httpserver.Features) {
 	features.KeyBackup = app.newKeyBackupHandler()
 }
 
+// allFeatures builds every feature. The later ones need the realtime hub,
+// which buildRealtimeAndProfiles creates.
+func (app *application) allFeatures(ctx context.Context, configuration config.Config) (httpserver.Features, error) {
+	features, err := app.buildFeatures(ctx, configuration)
+	if err != nil {
+		return httpserver.Features{}, err
+	}
+	features.Profiles = app.buildRealtimeAndProfiles(configuration)
+	app.addEncryptionFeatures(&features)
+	if err := app.addSocialFeatures(&features, configuration); err != nil {
+		return httpserver.Features{}, err
+	}
+	return features, nil
+}
+
 // addSocialFeatures adds servers, friends, blocks and privacy, DMs and
 // group DMs, and the MLS delivery service. Friend requests are limited per sender (30
 // a minute, bursts of 10). Changes reach users' devices through the
 // realtime hub, so it must exist already.
-func (app *application) addSocialFeatures(features *httpserver.Features, configuration config.Config) {
+func (app *application) addSocialFeatures(features *httpserver.Features, configuration config.Config) error {
 	system := clock.System{}
 	// Conversations and servers tell the delivery service when someone
 	// leaves a group, and the delivery service asks conversations who is in
@@ -102,10 +119,10 @@ func (app *application) addSocialFeatures(features *httpserver.Features, configu
 			Limiter: ratelimit.New(ratelimit.PerMinute(10, 5), system), Logger: app.logger,
 		},
 	})
-	deliveryService := delivery.NewService(delivery.Dependencies{
-		Store: deliverystore.NewWriter(app.pool), Members: conversationService, Channels: serverService, Notifier: app.hub,
-		DirectiveKey: app.secrets.FederationKey, Clock: system,
-	})
+	deliveryService, err := app.newDelivery(features, configuration, conversationService, serverService)
+	if err != nil {
+		return err
+	}
 	leaves.delivery = deliveryService
 	app.typing.conversations = conversationService
 	app.typing.servers = serverService
@@ -124,6 +141,24 @@ func (app *application) addSocialFeatures(features *httpserver.Features, configu
 	features.Delivery = delivery.NewHandler(deliveryService)
 	features.Reports = app.newReports(deliveryService, serverService, configuration)
 	features.InstanceAdmin = app.newInstanceAdmin(serverService, configuration)
+	return nil
+}
+
+// newDelivery makes the delivery service and the push notifications it
+// triggers.
+func (app *application) newDelivery(
+	features *httpserver.Features, configuration config.Config, conversationService *conversations.Service, serverService *servers.Service,
+) (*delivery.Service, error) {
+	pushService, err := app.newPush(configuration, conversationService)
+	if err != nil {
+		return nil, err
+	}
+	app.push = pushService
+	features.Push = push.NewHandler(pushService, accountsstore.New(app.pool))
+	return delivery.NewService(delivery.Dependencies{
+		Store: deliverystore.NewWriter(app.pool), Members: conversationService, Channels: serverService, Notifier: app.hub,
+		Pusher: pushService, DirectiveKey: app.secrets.FederationKey, Clock: clock.System{},
+	}), nil
 }
 
 // newServers makes the servers service. Icon changes are limited per

@@ -593,6 +593,13 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   federation example. The request-signing profile (RFC 9421) lives in
   `libs/httpsignature`, shared with the server, with 100% branch coverage,
   mutation testing and a fuzz test.
+- Push notifications on the instance: the push key and Web Push key in
+  `/.well-known/nexus-chat`, automatic registration with the relay, device
+  registrations (relay handles and Web Push subscriptions), pushes for
+  members who are away carrying the encrypted archive copy or a fetch
+  pointer, do not disturb and per-DM, server, channel and thread levels and
+  mutes, the admin's push mode with the relay's status, and deletion of
+  relay handles when a device logs out.
 
 ## Known issues
 

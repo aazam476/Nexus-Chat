@@ -23,6 +23,8 @@ Dependabot proposes updates weekly.
 | `golang.org/x/net` | v0.61.0 | BSD-3-Clause | The HTML tokenizer (`html`) that reads a page's title and Open Graph tags for the link preview proxy, from the Go project |
 | `github.com/pquerna/otp` | v1.5.0 | Apache-2.0 | TOTP (RFC 6238) enrollment URIs and code checks for two-factor login |
 | `github.com/go-webauthn/webauthn` | v0.18.2 | BSD-3-Clause | WebAuthn ceremonies for passkeys and security keys; the maintained Go implementation, verifies attestation and assertions |
+| `github.com/SherClockHolmes/webpush-go` | v1.4.0 | MIT | Web Push (RFC 8030) with payload encryption (RFC 8291) and VAPID (RFC 8292) for browser and UnifiedPush notifications |
+| `github.com/yaronf/httpsign` | v0.6.5 | Apache-2.0 | Signs push relay requests (RFC 9421) through `libs/httpsignature`; brings `dunglas/httpsfv` (BSD-3-Clause) and `lestrrat-go/jwx` (MIT) |
 
 Their own dependencies (`pgpassfile`, `pgservicefile`, `puddle`,
 `interpolate`, `go-retry`, `multierr`,

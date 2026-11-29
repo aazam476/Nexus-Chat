@@ -223,3 +223,16 @@ func TestFederationPolicy(t *testing.T) {
 		require.ErrorIs(t, service.SetFederation(t.Context(), bad), ErrInvalidFederation)
 	}
 }
+
+func TestPushMode(t *testing.T) {
+	service := NewService(&fakeSettingsStore{values: map[string][]byte{}}, clock.Fixed{}, "")
+	mode, err := service.PushMode(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, PushOfficial, mode, "the official relay by default")
+
+	require.NoError(t, service.SetPushMode(t.Context(), PushSelfHosted))
+	mode, err = service.PushMode(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, PushSelfHosted, mode)
+	require.ErrorIs(t, service.SetPushMode(t.Context(), "loud"), ErrInvalidPushMode)
+}

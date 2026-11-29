@@ -45,6 +45,7 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/ratelimit"
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/secretbox"
 	"github.com/aazam476/nexus-chat/apps/server/internal/profiles"
+	"github.com/aazam476/nexus-chat/apps/server/internal/push"
 	"github.com/aazam476/nexus-chat/apps/server/internal/realtime"
 	"github.com/aazam476/nexus-chat/apps/server/internal/registration"
 	registrationstore "github.com/aazam476/nexus-chat/apps/server/internal/registration/store"
@@ -83,6 +84,8 @@ type application struct {
 	typing *typingForwarder
 	// serverService is kept to prune its audit log.
 	serverService *servers.Service
+	// push sends notifications in the background while the server runs.
+	push *push.Service
 }
 
 // newApplication prepares everything the server needs before it accepts
@@ -111,14 +114,11 @@ func newApplication(ctx context.Context, configuration config.Config, logger *sl
 	// The Admin panel installs certificates, so the manager exists before
 	// the features are built.
 	app.certificates = app.newCertificateManager(configuration)
-	features, err := app.buildFeatures(ctx, configuration)
+	features, err := app.allFeatures(ctx, configuration)
 	if err != nil {
 		app.close()
 		return nil, err
 	}
-	features.Profiles = app.buildRealtimeAndProfiles(configuration)
-	app.addEncryptionFeatures(&features)
-	app.addSocialFeatures(&features, configuration)
 	handler := httpserver.NewHandler(features, httpserver.Options{
 		Logger: logger, TrustedProxies: configuration.TrustedProxies, Authenticator: app.sessions, Gateway: app.gateway,
 		WebClient: webClient(configuration.WebDirectory),
@@ -321,6 +321,7 @@ func (app *application) serve(ctx context.Context, sockets listeners) error {
 	go app.certificates.Watch(ctx, certificateCheckInterval)
 	go realtime.NewSweeper(app.hub, accountsstore.New(app.pool), app.logger).Run(ctx, realtime.SweepInterval())
 	go servers.AuditPruner{Service: app.serverService, Logger: app.logger}.Run(ctx, auditPruneInterval)
+	go app.push.Run(ctx)
 
 	var failure error
 	select {

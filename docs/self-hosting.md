@@ -188,6 +188,25 @@ registration mode still applies). Users with an existing account link the
 provider in their settings; accounts are never matched by email address.
 See [ADR 0016](adr/0016-oidc-sign-in.md) for the design.
 
+## 3a. Push notifications
+
+The Admin panel's **Notifications** page picks how the instance sends them
+([push-notifications.md](push-notifications.md)):
+
+- **Official relay** (the default): the store apps get notifications through
+  the push relay named by `PUSH_RELAY_URL` in `.env`. It needs `DOMAIN`,
+  because the relay checks that the domain's `/.well-known/nexus-chat`
+  publishes the instance's push key. Browsers use Web Push either way.
+- **Self-hosted**: only Web Push, for browsers and for Android with a
+  UnifiedPush distributor such as ntfy. Nothing goes to a relay. The iOS
+  store app cannot receive notifications this way (Apple accepts pushes
+  only from the app publisher's key).
+- **Off**: no notifications. The apps still get every message while open.
+
+Push payloads hold only encrypted data: the instance never has plaintext to
+send. The page also shows the relay's last answer, including a block with
+the relay operator's reason.
+
 ## 4. Ports and firewall
 
 | Port                | Protocol    | Used by                                          | Open to the internet?                       |

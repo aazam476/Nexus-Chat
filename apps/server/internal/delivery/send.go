@@ -116,5 +116,21 @@ func (service *Service) send(ctx context.Context, me uuid.UUID, conversationID u
 	if err != nil {
 		return 0, err
 	}
+	service.push(ctx, me, conversationID, outgoing)
 	return id, service.notify(ctx, conversationID, id)
+}
+
+// push tells the Pusher, if any, about a stored message.
+func (service *Service) push(ctx context.Context, me uuid.UUID, conversationID uuid.UUID, outgoing Outgoing) {
+	if service.dependencies.Pusher == nil {
+		return
+	}
+	sent := SentMessage{ConversationID: conversationID, SenderID: me, ChannelID: outgoing.channelID}
+	if outgoing.Archive != nil {
+		sent.MessageID, sent.Archive = &outgoing.Archive.MessageID, outgoing.Archive.Sealed
+	}
+	if outgoing.thread != nil {
+		sent.ThreadRootID = &outgoing.thread.RootID
+	}
+	service.dependencies.Pusher.MessageSent(ctx, sent)
 }
