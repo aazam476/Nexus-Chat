@@ -1,8 +1,9 @@
 # Nexus Chat desktop
 
 The Nexus Chat app for Windows, macOS and Linux: the client's web build in
-an Electron window, with its own screen picker for calls. The tray, global
-push-to-talk and packaging arrive later in milestone M11.
+an Electron window, with its own screen picker for calls, a tray, and a
+global mute key during calls (ADR 0020). Packaging arrives later in
+milestone M11.
 
 ## Run it
 
@@ -30,6 +31,13 @@ pnpm --filter @nexus-chat/desktop start
   to show its picker (`apps/client/src/desktop`) with the screens and
   windows the OS offers, and the window's sound where the OS can capture
   it (Windows, and macOS 13 or later).
+- `src/tray.ts` decides the tray's menu (open, mute or unmute during a
+  call, quit, in the words the page sends) and holds Ctrl+Shift+M (⌘⇧M)
+  only during a call, to mute or unmute from any app. Closing the window
+  hides it to the tray on Windows and macOS, and quits on Linux.
+  `src/shellTray.ts` wires that to Electron.
+- `assets/` holds the icons; `node scripts/icons.mjs` renders the PNGs
+  from the SVGs.
 - `src/preload.ts` is the only bridge to the page. Its calls include
   `setSourceChooser`, through which the page answers "which screen?", and
   `signInWithProvider`, which opens the provider in its own window and
@@ -42,7 +50,7 @@ pnpm --filter @nexus-chat/desktop start
 pnpm --filter @nexus-chat/desktop test
 ```
 
-`src/files.ts`, `src/navigation.ts` and `src/capture.ts` hold every
-decision the shell makes and are tested at 100 %. `main.ts` and
-`preload.ts` only wire those decisions to Electron and are exercised by
+`src/files.ts`, `src/navigation.ts`, `src/capture.ts` and `src/tray.ts` hold every
+decision the shell makes and are tested at 100 %. `main.ts`,
+`shellTray.ts` and `preload.ts` only wire those decisions to Electron and are exercised by
 starting the app, as the release gate's desktop test does.

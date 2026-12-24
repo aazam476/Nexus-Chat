@@ -1,7 +1,8 @@
-import { Button, Stack } from "@nexus-chat/ui";
+import { Button, Stack, Text } from "@nexus-chat/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useMuteShortcut } from "../../desktop/callShell";
 import type { CallState } from "../../voice/callState";
 import { useVoice } from "../../voice/VoiceContext";
 import { usePushToTalk } from "./usePushToTalk";
@@ -51,6 +52,22 @@ function MediaButtons({ call }: { call: CallState }): ReactNode {
  * so its state never rests on color alone.
  */
 export function CallControls({ call }: { call: CallState }): ReactNode {
+  const { t } = useTranslation();
+  const shortcut = useMuteShortcut();
+  return (
+    <Stack gap="xs">
+      <CallButtons call={call} />
+      {shortcut === undefined ? null : (
+        <Text tone="muted" testID="call-mute-shortcut">
+          {t("voice.muteShortcut", { shortcut })}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+/** The row of buttons. */
+function CallButtons({ call }: { call: CallState }): ReactNode {
   const { t } = useTranslation();
   const voice = useVoice();
   const pushToTalk = usePushToTalk(voice.setTalking);

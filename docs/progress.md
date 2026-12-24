@@ -658,10 +658,17 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   picker, with screens first, then windows, a picture of each, and the
   window's sound on offer where the OS can capture it (Windows, and macOS
   13 or later). The release gate's desktop test shares a screen through
-  the picker and cancels it.
+  the picker and cancels it. A tray offers open, mute or unmute during a
+  call, and quit; during a call Ctrl+Shift+M (⌘⇧M) mutes or unmutes from
+  any app (ADR 0020, Proposed: a toggle, because holding a key outside
+  the window needs a keyboard hook, and the hooks available are LGPL or
+  unverifiable binaries).
 
 ## Known issues
 
+- The worst-case 390px `admin-reports` visual check failed once with a
+  shorter page (900px instead of 1072px) and passed on 21 reruns; the
+  failing capture was not kept, so the cause is not known yet.
 - Phone calls are built but have not run on a phone: there is no device or
   simulator here, and the native side is only tested against a stand-in for
   LiveKit's native modules. Phones join every call through LiveKit, since

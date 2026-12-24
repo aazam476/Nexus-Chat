@@ -24,6 +24,7 @@ consequences. "Proposed [REVIEW]" means it is waiting for maintainer approval.
 | [0017](0017-client-ui-foundation.md)              | Client UI foundation                                      | Accepted          |
 | [0018](0018-chat-imports.md)                      | Importing chat history from Slack, Mattermost and Matrix  | Proposed [REVIEW] |
 | [0019](0019-federation-implementation.md)         | Federation: remote members and acting on another instance | Proposed [REVIEW] |
+| [0020](0020-desktop-talk-key.md)                  | The desktop app's global mute key                         | Proposed [REVIEW] |
 
 New records use the next number and the same headings: Context, Options,
 Decision, Consequences.

@@ -34,6 +34,7 @@ import {
 import { appOrigin, contentTypeFor, fileFor } from "./files";
 import { protectKey, unprotectKey } from "./keyProtection";
 import { fetchPreviewResource } from "./previews";
+import { assetsDirectory, handleTray } from "./shellTray";
 import {
   contentSecurityPolicy,
   isAppAddress,
@@ -65,9 +66,13 @@ function serveWebBuild(): void {
   });
 }
 
+/** The app's window, while it is open. */
+let mainWindow: BrowserWindow | undefined;
+
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
     title: "Nexus Chat",
+    icon: path.join(assetsDirectory, "icon.png"),
     width: 1100,
     height: 760,
     webPreferences: {
@@ -88,6 +93,10 @@ function createWindow(): BrowserWindow {
       event.preventDefault();
     }
   });
+  window.on("closed", () => {
+    mainWindow = undefined;
+  });
+  mainWindow = window;
   void window.loadURL(`${appOrigin}/`);
   return window;
 }
@@ -222,10 +231,13 @@ void app.whenReady().then(() => {
   handleProviderSignIn();
   handleKeyProtection();
   handlePreviews();
+  handleTray(() => mainWindow);
   createWindow();
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (mainWindow === undefined) {
       createWindow();
+    } else {
+      mainWindow.show();
     }
   });
 });

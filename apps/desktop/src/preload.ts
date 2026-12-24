@@ -29,7 +29,22 @@ ipcRenderer.on("choose-source", (_event, requestId: string, sources: CaptureSour
     });
 });
 
+let toggleMute: (() => void) | undefined;
+ipcRenderer.on("toggle-mute", () => {
+  toggleMute?.();
+});
+
 contextBridge.exposeInMainWorld("nexusDesktop", {
+  /**
+   * Tells the shell the tray's labels and the call's state; resolves with
+   * the mute shortcut as the keyboard shows it while it works, else undefined.
+   */
+  setDesktopState: (state: unknown): Promise<string | undefined> =>
+    ipcRenderer.invoke("desktop-state", state) as Promise<string | undefined>,
+  /** Sets what the tray's mute item and the mute shortcut do, replacing any earlier one. */
+  onToggleMute: (next: (() => void) | undefined): void => {
+    toggleMute = next;
+  },
   /** Sets the picker that sharing a screen asks (the app's own), replacing any earlier one. */
   setSourceChooser: (next: SourceChooser | undefined): void => {
     chooser = next;

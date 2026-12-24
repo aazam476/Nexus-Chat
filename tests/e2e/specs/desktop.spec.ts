@@ -1,7 +1,8 @@
 /**
  * The desktop app (spec §7.2) against the instance the web test set up:
  * pick the instance, log in, confirm the page cannot reach Node.js or
- * leave the app, and share a screen through the app's own picker. Needs `pnpm --filter @nexus-chat/desktop build` and the
+ * leave the app, share a screen through the app's own picker, and hold the
+ * mute shortcut only during a call. Needs `pnpm --filter @nexus-chat/desktop build` and the
  * client's web build first.
  */
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -89,6 +90,46 @@ test("shares nothing when the picker is cancelled", async () => {
   const sharing = startSharing(appWindow);
   await appWindow.getByTestId("share-cancel").click({ timeout: 30_000 });
   expect(await sharing).not.toBe(1);
+});
+
+/** What the page tells the shell about the tray, as DesktopCallShell does; resolves with the shell's answer. */
+function tellShell(page: Page, state: unknown): Promise<string | null> {
+  return page.evaluate(async (told) => {
+    const bridge = (
+      globalThis as { nexusDesktop?: { setDesktopState?: (s: unknown) => Promise<string | undefined> } }
+    ).nexusDesktop;
+    return (await bridge?.setDesktopState?.(told)) ?? null;
+  }, state);
+}
+
+test("holds the mute shortcut only during a call, and the tray's mute reaches the page", async () => {
+  const labels = { tooltip: "Nexus Chat", open: "Open", mute: "Mute", unmute: "Unmute", quit: "Quit" };
+  const held = () =>
+    app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("CommandOrControl+Shift+M"));
+  expect(await held()).toBe(false); // signed in, not in a call
+  expect(await tellShell(appWindow, { labels, call: { muted: false } })).toBe("Ctrl+Shift+M");
+  expect(await held()).toBe(true);
+
+  await appWindow.evaluate(() => {
+    const shell = globalThis as {
+      nexusDesktop?: { onToggleMute?: (f: () => void) => void };
+      toggled?: number;
+    };
+    shell.toggled = 0;
+    shell.nexusDesktop?.onToggleMute?.(() => {
+      shell.toggled = (shell.toggled ?? 0) + 1;
+    });
+  });
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send("toggle-mute");
+  });
+  await expect.poll(() => appWindow.evaluate(() => (globalThis as { toggled?: number }).toggled)).toBe(1);
+
+  expect(await tellShell(appWindow, { labels })).toBeNull();
+  expect(await held()).toBe(false);
+  expect(await tellShell(appWindow, { labels: { ...labels, quit: "" }, call: { muted: false } })).toBeNull();
+  expect(await held()).toBe(false);
+  await appWindow.reload(); // hands the app back its own mute handler
 });
 
 test("the page has no Node.js and cannot navigate away", async () => {

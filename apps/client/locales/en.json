@@ -1049,6 +1049,7 @@
     "pushToTalkOn": "Push to talk",
     "pushToTalkOnHint": "Push to talk: hold the ` key to speak",
     "pushToTalkOff": "Stop push to talk",
+    "muteShortcut": "{{shortcut}} mutes or unmutes you from any app.",
     "leave": "Leave the call",
     "chooseDevices": "Choose microphone and camera",
     "devices": "Microphone and camera",
@@ -1102,5 +1103,12 @@
     "soundNotShared": "Its sound will not be shared.",
     "none": "There is nothing to share. On macOS, allow Nexus Chat to record the screen in System Settings, under Privacy & Security, Screen Recording.",
     "cancel": "Cancel"
+  },
+  "tray": {
+    "tooltip": "Nexus Chat",
+    "open": "Open Nexus Chat",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "quit": "Quit Nexus Chat"
   }
 }
