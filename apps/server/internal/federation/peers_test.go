@@ -82,7 +82,7 @@ func TestUnreachableInstancesAreReported(t *testing.T) {
 	_, err = directory.Lookup(t.Context(), "x.example")
 	require.ErrorIs(t, err, ErrUnreachable)
 
-	client := NewClient(Identity{Domain: "home.example"}, directory, missing.Client())
+	client := NewClient(Identity{Domain: fixedDomain("home.example")}, directory, missing.Client())
 	response, err := client.Do(t.Context(), "x.example", Request{Method: http.MethodGet, Path: "/"})
 	if response != nil {
 		_ = response.Body.Close()

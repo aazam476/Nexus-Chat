@@ -52,16 +52,16 @@ func webClient(directory string) http.Handler {
 // newKeyPackagesHandler builds the MLS key-package directory. Claims are
 // limited per claiming user (60 a minute, bursts of 20), so nobody can
 // drain another user's packages.
-func (app *application) newKeyPackagesHandler() *keypackages.Handler {
+func (app *application) newKeyPackages() *keypackages.Service {
 	system := clock.System{}
-	return keypackages.NewHandler(keypackages.NewService(
+	return keypackages.NewService(
 		keypackagesstore.NewStock(app.pool), ratelimit.New(ratelimit.PerMinute(60, 20), system), system,
-	))
+	).WithRemote(app.remote)
 }
 
-// newIdentitiesHandler builds the published-identity directory.
-func (app *application) newIdentitiesHandler() *identities.Handler {
-	return identities.NewHandler(identities.NewService(identitiesstore.New(app.pool), clock.System{}))
+// newIdentities builds the published-identity directory.
+func (app *application) newIdentities() *identities.Service {
+	return identities.NewService(identitiesstore.New(app.pool), clock.System{}).WithRemote(app.remote)
 }
 
 // newKeyBackupHandler builds the encrypted key-backup store.
@@ -72,14 +72,19 @@ func (app *application) newKeyBackupHandler() *keybackup.Handler {
 // addEncryptionFeatures adds what end-to-end encryption needs from the
 // server: the key-package directory, published identities and the key backup.
 func (app *application) addEncryptionFeatures(features *httpserver.Features) {
-	features.KeyPackages = app.newKeyPackagesHandler()
-	features.Identities = app.newIdentitiesHandler()
+	features.KeyPackages = keypackages.NewHandler(app.keyPackages)
+	features.Identities = identities.NewHandler(app.identities)
 	features.KeyBackup = app.newKeyBackupHandler()
 }
 
 // allFeatures builds every feature. The later ones need the realtime hub,
 // which buildRealtimeAndProfiles creates.
 func (app *application) allFeatures(ctx context.Context, configuration config.Config) (httpserver.Features, error) {
+	var err error
+	if app.federationParts, err = app.newFederation(configuration); err != nil {
+		return httpserver.Features{}, err
+	}
+	app.keyPackages, app.identities = app.newKeyPackages(), app.newIdentities()
 	features, err := app.buildFeatures(ctx, configuration)
 	if err != nil {
 		return httpserver.Features{}, err

@@ -208,6 +208,15 @@ The server finds LiveKit at `http://livekit:7880` and coturn at
 `coturn:3479`, the Compose services. Set `LIVEKIT_URL` and `TURN_ADDRESS`
 in `.env` only if you run them elsewhere.
 
+## 3a′. Federation
+
+Other instances reach yours over HTTPS at `/federation/v1` once the instance
+has a domain; the Admin panel's federation policy decides which may
+([federation-protocol.md](federation-protocol.md)). They check your
+certificate against the usual public CAs. A test network with its own CA can
+set `FEDERATION_CA_FILE` in `.env` to that CA's PEM file, which the server
+then trusts for other instances as well.
+
 ## 3b. Push notifications
 
 The Admin panel's **Notifications** page picks how the instance sends them

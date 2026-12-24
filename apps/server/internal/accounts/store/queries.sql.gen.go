@@ -61,8 +61,46 @@ func (q *Queries) GetAvatarFormat(ctx context.Context, avatarID uuid.UUID) (stri
 	return avatar_format, err
 }
 
+const getRemoteUser = `-- name: GetRemoteUser :one
+SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at FROM users WHERE username = $1::text || '@' || $2::text AND home_domain = $2::text
+`
+
+type GetRemoteUserParams struct {
+	Username   string
+	HomeDomain string
+}
+
+// The local account of another instance's user, by name and home.
+func (q *Queries) GetRemoteUser(ctx context.Context, arg GetRemoteUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, getRemoteUser, arg.Username, arg.HomeDomain)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.Email,
+		&i.EmailVerifiedAt,
+		&i.PasswordHash,
+		&i.IsInstanceAdmin,
+		&i.CreatedAt,
+		&i.FailedLoginCount,
+		&i.LoginBlockedUntil,
+		&i.Bio,
+		&i.AvatarID,
+		&i.AvatarFormat,
+		&i.Status,
+		&i.CustomStatusText,
+		&i.CustomStatusExpiresAt,
+		&i.SuspendedAt,
+		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
+	)
+	return i, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason FROM users WHERE email = lower($1)
+SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at FROM users WHERE email = lower($1) AND home_domain IS NULL
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -87,12 +125,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason FROM users WHERE id = $1
+SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -117,15 +157,18 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason FROM users WHERE username = lower($1) OR email = lower($1)
+SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at FROM users WHERE (username = lower($1) OR email = lower($1)) AND home_domain IS NULL
 `
 
 // Finds an account by username or email; both are stored in lower case.
+// Accounts of other instances' users never sign in here.
 func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByLogin, login)
 	var i User
@@ -148,12 +191,14 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason FROM users WHERE username = $1
+SELECT id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -178,6 +223,8 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }
@@ -250,7 +297,7 @@ func (q *Queries) ResetFailedLogins(ctx context.Context, id uuid.UUID) error {
 }
 
 const setAvatar = `-- name: SetAvatar :one
-UPDATE users SET avatar_id = $2, avatar_format = $3 WHERE id = $1 RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason
+UPDATE users SET avatar_id = $2, avatar_format = $3 WHERE id = $1 RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at
 `
 
 type SetAvatarParams struct {
@@ -281,6 +328,8 @@ func (q *Queries) SetAvatar(ctx context.Context, arg SetAvatarParams) (User, err
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }
@@ -308,7 +357,7 @@ const setStatus = `-- name: SetStatus :one
 UPDATE users
 SET status = $2, custom_status_text = $3, custom_status_expires_at = $4
 WHERE id = $1
-RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason
+RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at
 `
 
 type SetStatusParams struct {
@@ -345,6 +394,8 @@ func (q *Queries) SetStatus(ctx context.Context, arg SetStatusParams) (User, err
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }
@@ -364,7 +415,7 @@ func (q *Queries) UpdatePasswordHash(ctx context.Context, arg UpdatePasswordHash
 }
 
 const updateProfile = `-- name: UpdateProfile :one
-UPDATE users SET display_name = $2, bio = $3 WHERE id = $1 RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason
+UPDATE users SET display_name = $2, bio = $3 WHERE id = $1 RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at
 `
 
 type UpdateProfileParams struct {
@@ -395,6 +446,63 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (U
 		&i.CustomStatusExpiresAt,
 		&i.SuspendedAt,
 		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
+	)
+	return i, err
+}
+
+const upsertRemoteUser = `-- name: UpsertRemoteUser :one
+INSERT INTO users (id, username, display_name, email, password_hash, created_at, home_domain, remote_fetched_at, bio)
+VALUES ($1, $2::text || '@' || $3::text, $4,
+        $5, NULL, $6, $3::text, $6, $7)
+ON CONFLICT (username) DO UPDATE SET display_name = EXCLUDED.display_name, bio = EXCLUDED.bio, remote_fetched_at = EXCLUDED.remote_fetched_at
+RETURNING id, username, display_name, email, email_verified_at, password_hash, is_instance_admin, created_at, failed_login_count, login_blocked_until, bio, avatar_id, avatar_format, status, custom_status_text, custom_status_expires_at, suspended_at, suspension_reason, home_domain, remote_fetched_at
+`
+
+type UpsertRemoteUserParams struct {
+	ID          uuid.UUID
+	Username    string
+	HomeDomain  string
+	DisplayName string
+	Email       string
+	Now         time.Time
+	Bio         string
+}
+
+// Creates the account of another instance's user, or refreshes its profile.
+func (q *Queries) UpsertRemoteUser(ctx context.Context, arg UpsertRemoteUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, upsertRemoteUser,
+		arg.ID,
+		arg.Username,
+		arg.HomeDomain,
+		arg.DisplayName,
+		arg.Email,
+		arg.Now,
+		arg.Bio,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.Email,
+		&i.EmailVerifiedAt,
+		&i.PasswordHash,
+		&i.IsInstanceAdmin,
+		&i.CreatedAt,
+		&i.FailedLoginCount,
+		&i.LoginBlockedUntil,
+		&i.Bio,
+		&i.AvatarID,
+		&i.AvatarFormat,
+		&i.Status,
+		&i.CustomStatusText,
+		&i.CustomStatusExpiresAt,
+		&i.SuspendedAt,
+		&i.SuspensionReason,
+		&i.HomeDomain,
+		&i.RemoteFetchedAt,
 	)
 	return i, err
 }

@@ -1,12 +1,13 @@
 -- name: ListUsers :many
--- Accounts by username, after `after`, matching `pattern` (an ILIKE pattern) in username, display name or email.
+-- This instance's accounts by username, after `after`, matching `pattern` (an ILIKE pattern) in username, display name or email.
 SELECT id, username, display_name, email, is_instance_admin, created_at, suspended_at, suspension_reason FROM users
-WHERE (username ILIKE @pattern::text ESCAPE '\' OR display_name ILIKE @pattern::text ESCAPE '\' OR email ILIKE @pattern::text ESCAPE '\')
+WHERE home_domain IS NULL AND (username ILIKE @pattern::text ESCAPE '\' OR display_name ILIKE @pattern::text ESCAPE '\' OR email ILIKE @pattern::text ESCAPE '\')
   AND username > @after::text
 ORDER BY username LIMIT @row_limit;
 
 -- name: GetAdminUser :one
-SELECT id, username, is_instance_admin, suspended_at FROM users WHERE id = @id;
+-- One of this instance's accounts; other instances' users are theirs to manage.
+SELECT id, username, is_instance_admin, suspended_at FROM users WHERE id = @id AND home_domain IS NULL;
 
 -- name: SuspendUser :exec
 UPDATE users SET suspended_at = @suspended_at, suspension_reason = @reason WHERE id = @id;
@@ -33,8 +34,8 @@ ORDER BY s.name, s.id LIMIT @row_limit;
 
 -- name: InstanceStats :one
 SELECT
-    (SELECT count(*) FROM users) AS users,
-    (SELECT count(*) FROM users WHERE suspended_at IS NOT NULL) AS suspended_users,
+    (SELECT count(*) FROM users WHERE home_domain IS NULL) AS users,
+    (SELECT count(*) FROM users WHERE suspended_at IS NOT NULL AND home_domain IS NULL) AS suspended_users,
     (SELECT count(DISTINCT ss.user_id) FROM sessions ss WHERE ss.last_seen_at > @active_since::timestamptz) AS active_users,
     (SELECT count(*) FROM servers) AS servers,
     (SELECT count(*) FROM conversations WHERE kind IN ('dm', 'group')) AS conversations,

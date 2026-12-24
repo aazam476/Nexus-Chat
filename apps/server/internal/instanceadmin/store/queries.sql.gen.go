@@ -33,7 +33,7 @@ func (q *Queries) EndUserSessions(ctx context.Context, userID uuid.UUID) error {
 }
 
 const getAdminUser = `-- name: GetAdminUser :one
-SELECT id, username, is_instance_admin, suspended_at FROM users WHERE id = $1
+SELECT id, username, is_instance_admin, suspended_at FROM users WHERE id = $1 AND home_domain IS NULL
 `
 
 type GetAdminUserRow struct {
@@ -43,6 +43,7 @@ type GetAdminUserRow struct {
 	SuspendedAt     *time.Time
 }
 
+// One of this instance's accounts; other instances' users are theirs to manage.
 func (q *Queries) GetAdminUser(ctx context.Context, id uuid.UUID) (GetAdminUserRow, error) {
 	row := q.db.QueryRow(ctx, getAdminUser, id)
 	var i GetAdminUserRow
@@ -57,8 +58,8 @@ func (q *Queries) GetAdminUser(ctx context.Context, id uuid.UUID) (GetAdminUserR
 
 const instanceStats = `-- name: InstanceStats :one
 SELECT
-    (SELECT count(*) FROM users) AS users,
-    (SELECT count(*) FROM users WHERE suspended_at IS NOT NULL) AS suspended_users,
+    (SELECT count(*) FROM users WHERE home_domain IS NULL) AS users,
+    (SELECT count(*) FROM users WHERE suspended_at IS NOT NULL AND home_domain IS NULL) AS suspended_users,
     (SELECT count(DISTINCT ss.user_id) FROM sessions ss WHERE ss.last_seen_at > $1::timestamptz) AS active_users,
     (SELECT count(*) FROM servers) AS servers,
     (SELECT count(*) FROM conversations WHERE kind IN ('dm', 'group')) AS conversations,
@@ -158,7 +159,7 @@ func (q *Queries) ListServers(ctx context.Context, arg ListServersParams) ([]Lis
 
 const listUsers = `-- name: ListUsers :many
 SELECT id, username, display_name, email, is_instance_admin, created_at, suspended_at, suspension_reason FROM users
-WHERE (username ILIKE $1::text ESCAPE '\' OR display_name ILIKE $1::text ESCAPE '\' OR email ILIKE $1::text ESCAPE '\')
+WHERE home_domain IS NULL AND (username ILIKE $1::text ESCAPE '\' OR display_name ILIKE $1::text ESCAPE '\' OR email ILIKE $1::text ESCAPE '\')
   AND username > $2::text
 ORDER BY username LIMIT $3
 `
@@ -180,7 +181,7 @@ type ListUsersRow struct {
 	SuspensionReason string
 }
 
-// Accounts by username, after `after`, matching `pattern` (an ILIKE pattern) in username, display name or email.
+// This instance's accounts by username, after `after`, matching `pattern` (an ILIKE pattern) in username, display name or email.
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
 	rows, err := q.db.Query(ctx, listUsers, arg.Pattern, arg.After, arg.RowLimit)
 	if err != nil {

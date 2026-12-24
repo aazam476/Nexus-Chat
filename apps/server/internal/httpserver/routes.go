@@ -74,6 +74,8 @@ type Options struct {
 	// LiveKit forwards /livekit/... to LiveKit's signalling server; nil
 	// leaves the path to the web app.
 	LiveKit http.Handler
+	// Federation serves /federation/v1 to other instances; nil serves nothing there.
+	Federation http.Handler
 }
 
 // Every feature's handler type is called Handler, and two embedded fields
@@ -166,6 +168,11 @@ func NewHandler(features Features, options Options) http.Handler {
 		// request, and a method-less pattern would clash with the web
 		// client's "GET /".
 		mux.Handle("GET "+voice.LiveKitPath+"/", options.LiveKit)
+	}
+	if options.Federation != nil {
+		// With methods, like /livekit, so the patterns do not clash with "GET /".
+		mux.Handle("GET /federation/v1/", options.Federation)
+		mux.Handle("POST /federation/v1/", options.Federation)
 	}
 	routes := api.HandlerFromMux(strict, mux)
 	withMiddleware := clientip.Middleware(options.TrustedProxies, securityHeaders(allowCrossOrigin(limitRequestBodies(routes))))

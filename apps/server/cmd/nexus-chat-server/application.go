@@ -81,12 +81,12 @@ type application struct {
 	hub          *realtime.Hub
 	gateway      *realtime.Gateway
 	// typing reaches the conversations feature, built after the gateway.
-	typing *typingForwarder
-	voice  *voiceForwarder // the same for voice signalling and departures
-	// serverService is kept to prune its audit log.
-	serverService *servers.Service
+	typing        *typingForwarder
+	voice         *voiceForwarder  // the same for voice signalling and departures
+	serverService *servers.Service // kept to prune its audit log
 	// push sends notifications in the background while the server runs.
-	push *push.Service
+	push             *push.Service
+	*federationParts // how this instance talks to others
 }
 
 // newApplication prepares everything the server needs before it accepts
@@ -123,6 +123,7 @@ func newApplication(ctx context.Context, configuration config.Config, logger *sl
 	handler := httpserver.NewHandler(features, httpserver.Options{
 		Logger: logger, TrustedProxies: configuration.TrustedProxies, Authenticator: app.sessions, Gateway: app.gateway,
 		WebClient: webClient(configuration.WebDirectory), LiveKit: liveKitProxy(configuration),
+		Federation: app.federationAPI(),
 	})
 	app.server = httpserver.NewServer("", handler, logger)
 	app.secureServer = httpserver.NewServer("", handler, logger)

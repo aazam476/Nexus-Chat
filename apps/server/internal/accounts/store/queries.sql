@@ -10,7 +10,8 @@ SELECT count(*) FROM users WHERE is_instance_admin;
 
 -- name: GetUserByLogin :one
 -- Finds an account by username or email; both are stored in lower case.
-SELECT * FROM users WHERE username = lower(sqlc.arg(login)) OR email = lower(sqlc.arg(login));
+-- Accounts of other instances' users never sign in here.
+SELECT * FROM users WHERE (username = lower(sqlc.arg(login)) OR email = lower(sqlc.arg(login))) AND home_domain IS NULL;
 
 -- name: RecordFailedLogin :exec
 UPDATE users SET failed_login_count = failed_login_count + 1, login_blocked_until = $2 WHERE id = $1;
@@ -28,7 +29,7 @@ SELECT * FROM users WHERE id = $1;
 UPDATE users SET email_verified_at = $2 WHERE id = $1 AND email_verified_at IS NULL;
 
 -- name: GetUserByEmail :one
-SELECT * FROM users WHERE email = lower(sqlc.arg(email));
+SELECT * FROM users WHERE email = lower(sqlc.arg(email)) AND home_domain IS NULL;
 
 -- name: SetPassword :exec
 -- Sets a new password after an email reset and clears any login lockout.
@@ -58,3 +59,15 @@ RETURNING *;
 UPDATE users SET custom_status_text = NULL, custom_status_expires_at = NULL
 WHERE custom_status_expires_at <= sqlc.arg(now)::timestamptz
 RETURNING id;
+
+-- name: GetRemoteUser :one
+-- The local account of another instance's user, by name and home.
+SELECT * FROM users WHERE username = sqlc.arg(username)::text || '@' || sqlc.arg(home_domain)::text AND home_domain = sqlc.arg(home_domain)::text;
+
+-- name: UpsertRemoteUser :one
+-- Creates the account of another instance's user, or refreshes its profile.
+INSERT INTO users (id, username, display_name, email, password_hash, created_at, home_domain, remote_fetched_at, bio)
+VALUES (sqlc.arg(id), sqlc.arg(username)::text || '@' || sqlc.arg(home_domain)::text, sqlc.arg(display_name),
+        sqlc.arg(email), NULL, sqlc.arg(now), sqlc.arg(home_domain)::text, sqlc.arg(now), sqlc.arg(bio))
+ON CONFLICT (username) DO UPDATE SET display_name = EXCLUDED.display_name, bio = EXCLUDED.bio, remote_fetched_at = EXCLUDED.remote_fetched_at
+RETURNING *;

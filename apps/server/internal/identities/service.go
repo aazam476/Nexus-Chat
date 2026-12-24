@@ -40,8 +40,9 @@ type identityStore interface {
 
 // Service publishes and looks up identities.
 type Service struct {
-	store identityStore
-	clock clock.Clock
+	store  identityStore
+	clock  clock.Clock
+	remote Remote
 }
 
 // NewService returns a Service.
@@ -89,8 +90,29 @@ func (service *Service) Publish(ctx context.Context, caller session.Principal, i
 	})
 }
 
+// Remote finds the identities of other instances' users at their home
+// instance; found is false for this instance's own users.
+type Remote interface {
+	RemoteIdentity(ctx context.Context, userID uuid.UUID) (Identity, bool, error)
+}
+
+// WithRemote makes Get answer for other instances' users from their home.
+func (service *Service) WithRemote(remote Remote) *Service {
+	service.remote = remote
+	return service
+}
+
 // Get returns a user's published identity.
 func (service *Service) Get(ctx context.Context, userID uuid.UUID) (Identity, error) {
+	if service.remote != nil {
+		identity, remote, err := service.remote.RemoteIdentity(ctx, userID)
+		if remote {
+			return identity, err
+		}
+		if err != nil {
+			return Identity{}, err
+		}
+	}
 	row, err := service.store.GetIdentity(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Identity{}, ErrNotFound

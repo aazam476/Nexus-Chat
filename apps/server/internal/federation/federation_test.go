@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,10 @@ import (
 
 	"github.com/aazam476/nexus-chat/apps/server/internal/instanceconfig"
 )
+
+func fixedDomain(domain string) func(context.Context) (string, error) {
+	return func(context.Context) (string, error) { return domain, nil }
+}
 
 type fixedClock struct{ now time.Time }
 
@@ -61,7 +66,7 @@ func newWorld(t *testing.T) *world {
 	w.directory = NewDirectory(w.discovery.Client(), w.clock)
 	w.directory.discoveryURL = func(domain string) string { return w.discovery.URL + "/" + domain }
 	w.verifier = NewVerifier(w.directory, w.policy, w.clock)
-	w.client = NewClient(Identity{Domain: "home.example", Key: key}, w.directory, w.other.Client())
+	w.client = NewClient(Identity{Domain: fixedDomain("home.example"), Key: key}, w.directory, w.other.Client())
 	return w
 }
 
@@ -156,7 +161,7 @@ func TestAReplayedRequestIsRefused(t *testing.T) {
 	w := newWorld(t)
 	peer, err := w.directory.Lookup(t.Context(), "other.example")
 	require.NoError(t, err)
-	request, err := w.client.signed(t.Context(), peer, Request{Method: http.MethodPost, Path: "/act", Actor: "ada", Body: []byte("{}")})
+	request, err := w.client.signed(t.Context(), "home.example", peer, Request{Method: http.MethodPost, Path: "/act", Actor: "ada", Body: []byte("{}")})
 	require.NoError(t, err)
 
 	first, err := w.other.Client().Do(request.Clone(t.Context()))
@@ -238,4 +243,20 @@ func (reader *stringReader) Read(buffer []byte) (int, error) {
 	}
 	reader.read = true
 	return copy(buffer, reader.text), nil
+}
+
+func TestAnInstanceWithoutADomainDoesNotFederate(t *testing.T) {
+	w := newWorld(t)
+	w.client.identity.Domain = fixedDomain("")
+	response, err := w.client.Do(t.Context(), "other.example", Request{Method: http.MethodGet, Path: "/users/ada"})
+	if response != nil {
+		_ = response.Body.Close()
+	}
+	require.ErrorIs(t, err, ErrNoDomain)
+	w.client.identity.Domain = func(context.Context) (string, error) { return "", errors.New("no database") }
+	response, err = w.client.Do(t.Context(), "other.example", Request{Method: http.MethodGet, Path: "/users/ada"})
+	if response != nil {
+		_ = response.Body.Close()
+	}
+	require.Error(t, err)
 }

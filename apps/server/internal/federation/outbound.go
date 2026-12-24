@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -27,10 +28,13 @@ type Request struct {
 	ID string
 }
 
+// ErrNoDomain means this instance has no domain yet, so it cannot federate.
+var ErrNoDomain = errors.New("federation: this instance has no domain set")
+
 // Identity is what this instance signs with.
 type Identity struct {
-	// Domain is this instance's domain (Nexus-Origin).
-	Domain string
+	// Domain returns this instance's domain (Nexus-Origin), which the admin can change.
+	Domain func(ctx context.Context) (string, error)
 	Key    ed25519.PrivateKey
 }
 
@@ -54,11 +58,18 @@ func NewClient(identity Identity, directory *Directory, client *http.Client) *Cl
 
 // Do sends request to domain and returns the peer's response, whose body the caller closes.
 func (client *Client) Do(ctx context.Context, domain string, request Request) (*http.Response, error) {
+	origin, err := client.identity.Domain(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if origin == "" {
+		return nil, ErrNoDomain
+	}
 	peer, err := client.directory.Lookup(ctx, domain)
 	if err != nil {
 		return nil, err
 	}
-	req, err := client.signed(ctx, peer, request)
+	req, err := client.signed(ctx, origin, peer, request)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +81,7 @@ func (client *Client) Do(ctx context.Context, domain string, request Request) (*
 }
 
 // signed builds and signs the HTTP request.
-func (client *Client) signed(ctx context.Context, peer Peer, request Request) (*http.Request, error) {
+func (client *Client) signed(ctx context.Context, origin string, peer Peer, request Request) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, request.Method, peer.APIBase+request.Path, bytes.NewReader(request.Body))
 	if err != nil {
 		return nil, fmt.Errorf("federation: building the request: %w", err)
@@ -84,9 +95,9 @@ func (client *Client) signed(ctx context.Context, peer Peer, request Request) (*
 	}
 	actor := "-"
 	if request.Actor != "" {
-		actor = "@" + request.Actor + "@" + client.identity.Domain
+		actor = "@" + request.Actor + "@" + origin
 	}
-	req.Header.Set("Nexus-Origin", client.identity.Domain)
+	req.Header.Set("Nexus-Origin", origin)
 	req.Header.Set("Nexus-Actor", actor)
 	req.Header.Set("Nexus-Request-Id", id)
 	public := client.identity.Key.Public().(ed25519.PublicKey) //nolint:forcetypeassert // an Ed25519 private key's public half is always this type

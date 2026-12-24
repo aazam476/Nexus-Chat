@@ -65,11 +65,24 @@ type attemptLimiter interface {
 	Allow(key string) bool
 }
 
+// Remote claims the key packages of other instances' users at their home
+// instance; found is false for this instance's own users.
+type Remote interface {
+	RemoteKeyPackages(ctx context.Context, userID uuid.UUID) ([]Claimed, bool, error)
+}
+
 // Service is the key-package directory.
 type Service struct {
 	store   stockStore
 	limiter attemptLimiter
 	clock   clock.Clock
+	remote  Remote
+}
+
+// WithRemote makes Claim claim other instances' users' packages at their home.
+func (service *Service) WithRemote(remote Remote) *Service {
+	service.remote = remote
+	return service
 }
 
 // NewService returns a Service. limiter limits claims per claiming user, so
@@ -128,8 +141,20 @@ func (service *Service) Count(ctx context.Context, device session.Principal) (St
 // Claim hands out one key package for each device of userID. Devices
 // without packages are left out; an empty list means none can be added.
 func (service *Service) Claim(ctx context.Context, claimer session.Principal, userID uuid.UUID) ([]Claimed, error) {
-	if !service.limiter.Allow(claimer.UserID.String()) {
+	return service.ClaimAs(ctx, claimer.UserID.String(), userID)
+}
+
+// ClaimAs claims userID's packages for claimer, the key the claims are
+// limited by: a user, or "instance:domain" for another instance.
+func (service *Service) ClaimAs(ctx context.Context, claimer string, userID uuid.UUID) ([]Claimed, error) {
+	if !service.limiter.Allow(claimer) {
 		return nil, ErrRateLimited
+	}
+	if service.remote != nil {
+		claimed, remote, err := service.remote.RemoteKeyPackages(ctx, userID)
+		if remote || err != nil {
+			return claimed, err
+		}
 	}
 	rows, err := service.store.Claim(ctx, userID)
 	if err != nil {

@@ -112,6 +112,16 @@ All under `api_base`, JSON bodies, idempotent by `Nexus-Request-Id`.
 | `POST /users/{username}/deleted`            | home → all known peers | Account deletion: drop data                                                              |
 | `POST /reports`                             | home → hosting         | User report about content in a hosted server                                             |
 
+In v1, `GET /users/{username}/identity` takes the place of `/devices`: it
+returns the published identity (`master_public_key`,
+`self_signing_public_key`, `self_signing_signature`, base64), and devices
+prove themselves with the certificate in their MLS credential
+([e2ee-design.md](e2ee-design.md) §2). `GET /users/{username}` returns
+`username`, `display_name` and `bio`. The key-package claim returns a list
+of `device_id`, `key_package` (base64) and `last_resort`, and is limited per
+claiming instance like claims by users. The per-action endpoints of the
+table that `POST /act` covers are not built in v1 (ADR 0019).
+
 Permissions are always enforced by the hosting instance. The home instance
 also enforces its own policy (for example, a suspended user is blocked
 locally).

@@ -399,6 +399,8 @@ type User struct {
 	CustomStatusExpiresAt *time.Time
 	SuspendedAt           *time.Time
 	SuspensionReason      string
+	HomeDomain            *string
+	RemoteFetchedAt       *time.Time
 }
 
 type UserIdentity struct {

@@ -61,6 +61,10 @@ type Config struct {
 	// TURNAddress is coturn's host:port, probed to decide whether P2P calls
 	// can be offered.
 	TURNAddress string
+	// FederationCAFile is an extra PEM certificate authority trusted for
+	// other instances (FEDERATION_CA_FILE), for test networks with their
+	// own CA; empty trusts the system's CAs only.
+	FederationCAFile string
 }
 
 // Getenv looks up an environment variable. os.Getenv satisfies it; tests
@@ -101,6 +105,7 @@ func Load(getenv Getenv) (Config, error) {
 	config.PushRelayURL, err = parsePushRelayURL(getenv("PUSH_RELAY_URL"))
 	collect(err)
 	collect(readMediaAddresses(getenv, &config))
+	config.FederationCAFile = getenv("FEDERATION_CA_FILE")
 	collect(ValidateDomain(config.Domain))
 
 	if len(problems) > 0 {

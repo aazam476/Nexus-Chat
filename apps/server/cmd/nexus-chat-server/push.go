@@ -28,7 +28,7 @@ func (app *application) newPush(configuration config.Config, members push.Member
 		Settings: instanceconfig.NewService(instanceconfigstore.New(app.pool), clock.System{}, configuration.Domain),
 		Members:  members, Presence: app.hub, RelayURL: configuration.PushRelayURL, WebPush: webPush,
 		PushKey: pushKey, AdminEmail: configuration.AdminEmail, Clock: clock.System{}, Logger: app.logger,
-		FederationKey: app.secrets.FederationKey.Public().(ed25519.PublicKey), //nolint:forcetypeassert // always this type for an Ed25519 key
+		FederationKey: ed25519.PublicKey(app.secrets.FederationKey[ed25519.SeedSize:]),
 	}
 	if configuration.PushRelayURL != "" {
 		client := &http.Client{Timeout: relayClientTimeout}
