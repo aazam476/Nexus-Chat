@@ -259,8 +259,12 @@ server and writes in it; the `home.test` user joins it with its invite
 link through their own instance, reads the history from before they came,
 chats and reacts with the owner, end-to-end encrypted, calls them in the
 server's voice channel (both cameras, through the relayed LiveKit), and is
-then banned, after which the server is gone from their list. CI runs it on
-every push, with the image it just built.
+then banned, after which the server is gone from their list. Two more
+users then become friends across the instances (the request sent to
+`name@other.test`) and write to each other in a DM that the `other.test`
+user starts, so `other.test` hosts it; the `home.test` user sees it listed
+under `other.test` and messaging their friend opens that same DM. CI runs
+it on every push, with the image it just built.
 
 The Go tests cover unsigned and forged requests, an instance acting for
 users of another, replay, key rotation, the federation policy (incoming and

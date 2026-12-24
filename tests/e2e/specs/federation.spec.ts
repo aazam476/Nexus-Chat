@@ -4,12 +4,14 @@
  * joins Ruth's server with its invite link, through her own instance,
  * reads the history from before she came, and the two chat and react,
  * end-to-end encrypted across the instances, and call each other through
- * other.test's LiveKit. Then Ruth bans her.
+ * other.test's LiveKit. Then Ruth bans her. Kai (home.test) and Noor
+ * (other.test) become friends across the instances and message each other
+ * in a DM that Noor's instance hosts.
  */
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectAccessible } from "../src/accessibility.js";
-import { react, sendMessage, shown, writeDownRecoveryPhrase } from "../src/messaging.js";
+import { react, requestFriend, sendMessage, shown, writeDownRecoveryPhrase } from "../src/messaging.js";
 import { expectHome, field, fillAccount } from "../src/screens.js";
 import { makeServer, openChannel } from "../src/servers.js";
 import { settings } from "../src/settings.js";
@@ -43,6 +45,18 @@ const people = {
     displayName: "Ruth Host",
     email: "ruth@other.test",
     password: "ruth hosting password",
+  },
+  kai: {
+    username: "kai",
+    displayName: "Kai Home",
+    email: "kai@home.test",
+    password: "kai at home password",
+  },
+  noor: {
+    username: "noor",
+    displayName: "Noor Other",
+    email: "noor@other.test",
+    password: "noor elsewhere password",
   },
 };
 
@@ -122,6 +136,43 @@ test("people of two instances share a server, end to end encrypted, until one is
   await expect(alba.getByText(/not in any server yet/).filter({ visible: true })).toBeVisible({
     timeout: 60_000,
   });
+  await Promise.all(contexts.map((context) => context.close()));
+});
+
+test("people of two instances become friends and message each other in a DM", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  const [kai, noor] = await Promise.all(contexts.map((context) => context.newPage()));
+  if (kai === undefined || noor === undefined) {
+    throw new Error("could not open the devices");
+  }
+  await signUp(noor, otherUrl, people.noor);
+  await signUp(kai, homeUrl, people.kai);
+
+  // Kai asks Noor by her address; her instance shows the request as from kai@home.test.
+  await requestFriend(kai, "noor@other.test");
+  await expect(kai.getByText(/^Request sent to/).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
+  await shown(noor, "open-friends").click();
+  await shown(noor, "accept-kai@home.test").click();
+  await expectAccessible(noor);
+  // Noor starts the DM, so other.test hosts it, once home.test says Kai takes DMs from her.
+  await shown(noor, "message-kai@home.test").click();
+  await expect(
+    noor.getByText(/Messages here are end-to-end encrypted/).filter({ visible: true }),
+  ).toBeVisible({
+    timeout: 60_000,
+  });
+  await sendMessage(noor, "Hello across instances");
+
+  // Kai's messages list it under other.test, and messaging Noor opens that DM.
+  await kai.goto(`${homeUrl}/conversations`);
+  await expect(kai.getByText(/On .?other\.test/).filter({ visible: true })).toBeVisible({ timeout: 60_000 });
+  await expectAccessible(kai);
+  await kai.goto(`${homeUrl}/friends`);
+  await shown(kai, "message-noor@other.test").click();
+  await expectMessage(kai, "Hello across instances");
+  await sendMessage(kai, "Hi from home");
+  await expectMessage(noor, "Hi from home");
   await Promise.all(contexts.map((context) => context.close()));
 });
 
