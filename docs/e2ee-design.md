@@ -352,6 +352,10 @@ message's own links, so a sender cannot dress a link up as another site.
   sides use the same frame format (both derive from the same LiveKit design).
   If they cannot interoperate, P2P mode is limited to same-platform calls
   until fixed, and calls with mixed platforms use SFU.
+- **Phones today:** the interop spike has not run, so the phone apps join
+  with `liveKitOnly` and their calls always go through LiveKit. A room with
+  a phone in it moves to LiveKit like one over the cap, and an instance set
+  to "always direct" refuses phones (`call_direct_only`).
 
 ## 10. Message reports (franking) **[REVIEW]**
 

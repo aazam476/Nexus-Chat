@@ -93,7 +93,8 @@ func (handler *Handler) JoinVoice(ctx context.Context, request api.JoinVoiceRequ
 	if !ok {
 		return api.JoinVoice400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse(apiresponse.Error("invalid", errBadRoom))}, nil
 	}
-	session, err := handler.service.Join(ctx, room, userID)
+	device := Device{LiveKitOnly: request.Body.LiveKitOnly != nil && *request.Body.LiveKitOnly}
+	session, err := handler.service.JoinFrom(ctx, room, userID, device)
 	switch {
 	case err == nil:
 		return api.JoinVoice200JSONResponse(apiSession(session)), nil
@@ -103,6 +104,8 @@ func (handler *Handler) JoinVoice(ctx context.Context, request api.JoinVoiceRequ
 		return api.JoinVoice404JSONResponse(apiresponse.Error("not_found", err)), nil
 	case errors.Is(err, ErrFull):
 		return api.JoinVoice409JSONResponse(apiresponse.Error("call_full", err)), nil
+	case errors.Is(err, ErrDirectOnly):
+		return api.JoinVoice409JSONResponse(apiresponse.Error("call_direct_only", err)), nil
 	}
 	return nil, err
 }

@@ -25,6 +25,7 @@ func TestDecide(t *testing.T) {
 		{"no coturn in p2p mode means LiveKit", Policy{Mode: ModeP2P, Cap: 4}, roomShape{people: 2}, TransportSFU},
 		{"p2p mode fits", healthy(ModeP2P), roomShape{people: 4, senders: 4}, TransportP2P},
 		{"p2p mode over the cap is full", healthy(ModeP2P), roomShape{people: 5}, ""},
+		{"a phone in an auto room means LiveKit", healthy(ModeAuto), roomShape{people: 2, liveKitOnly: true}, TransportSFU},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

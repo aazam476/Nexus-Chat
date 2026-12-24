@@ -2128,6 +2128,9 @@ type UserSummary struct {
 
 // VoiceJoin defines model for VoiceJoin.
 type VoiceJoin struct {
+	// LiveKitOnly Set by a device that cannot take part in a P2P mesh, such as the phone apps. The room then uses LiveKit, and the join is refused when the instance only allows direct calls.
+	LiveKitOnly *bool `json:"liveKitOnly,omitempty"`
+
 	// Room `channel:<id>` or `conversation:<id>`.
 	Room string `json:"room"`
 }

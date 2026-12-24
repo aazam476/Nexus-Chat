@@ -18,6 +18,9 @@ var (
 	ErrForbidden = errors.New("voice: not allowed")
 	// ErrFull means a P2P-only room is at the admin's cap.
 	ErrFull = errors.New("voice: room is full")
+	// ErrDirectOnly means the instance only allows P2P calls, which the
+	// joining device cannot take part in.
+	ErrDirectOnly = errors.New("voice: calls are direct only")
 	// ErrNotInRoom means the user (or the target) is not in a room.
 	ErrNotInRoom = errors.New("voice: not in a room")
 )

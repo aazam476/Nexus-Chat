@@ -38,6 +38,8 @@ type roomShape struct {
 	people int
 	// senders is how many would be sending video or a screen.
 	senders int
+	// liveKitOnly is set when someone in the room cannot join a mesh.
+	liveKitOnly bool
 }
 
 // decide picks a room's transport, or "" when a P2P-only room is full.
@@ -49,7 +51,7 @@ func decide(policy Policy, shape roomShape) string {
 	}
 	meshFits := shape.people <= policy.Cap
 	switch {
-	case policy.Mode == ModeSFU || !policy.TURNHealthy:
+	case policy.Mode == ModeSFU || !policy.TURNHealthy || shape.liveKitOnly:
 		return TransportSFU
 	case policy.Mode == ModeP2P && meshFits:
 		return TransportP2P

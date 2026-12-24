@@ -40,18 +40,32 @@ func (service *Service) grantIn(ctx context.Context, room RoomID, userID uuid.UU
 	return conversationGrant(), nil, nil
 }
 
+// Device is what the joining device can do.
+type Device struct {
+	// LiveKitOnly is set by devices that cannot take part in a P2P mesh: the
+	// phone apps, until their frame encryption is shown to interoperate with
+	// the browser's (e2ee-design.md §9). A room with one moves to LiveKit.
+	LiveKitOnly bool
+}
+
 // joining is one join in progress.
 type joining struct {
 	room     RoomID
 	userID   uuid.UUID
 	serverID *uuid.UUID
 	policy   Policy
+	device   Device
 }
 
-// Join puts the user in a room, leaving any other room first, and returns
-// what their device needs. Joining the room the user is already in returns
-// a fresh session without changing anything.
+// Join puts the user in a room from a device that can do both transports.
 func (service *Service) Join(ctx context.Context, room RoomID, userID uuid.UUID) (Session, error) {
+	return service.JoinFrom(ctx, room, userID, Device{})
+}
+
+// JoinFrom puts the user in a room, leaving any other room first, and
+// returns what their device needs. Joining the room the user is already in
+// returns a fresh session without changing anything.
+func (service *Service) JoinFrom(ctx context.Context, room RoomID, userID uuid.UUID, device Device) (Session, error) {
 	grant, serverID, err := service.grantIn(ctx, room, userID)
 	if err != nil {
 		return Session{}, err
@@ -63,7 +77,10 @@ func (service *Service) Join(ctx context.Context, room RoomID, userID uuid.UUID)
 	if err != nil {
 		return Session{}, err
 	}
-	left, switched, err := service.enter(joining{room: room, userID: userID, serverID: serverID, policy: policy})
+	if device.LiveKitOnly && policy.Mode == ModeP2P {
+		return Session{}, ErrDirectOnly
+	}
+	left, switched, err := service.enter(joining{room: room, userID: userID, serverID: serverID, policy: policy, device: device})
 	if err != nil {
 		return Session{}, err
 	}
@@ -87,7 +104,8 @@ func (service *Service) enter(join joining) (*Snapshot, bool, error) {
 	if current, found := all.byUser[join.userID]; found && current == join.room {
 		return nil, false, nil
 	}
-	transport := decide(join.policy, all.shapeLocked(join.room, join.userID, nil))
+	joiner := &State{UserID: join.userID, LiveKitOnly: join.device.LiveKitOnly}
+	transport := decide(join.policy, all.shapeLocked(join.room, uuid.Nil, joiner))
 	if transport == "" {
 		return nil, false, ErrFull
 	}
@@ -102,7 +120,8 @@ func (service *Service) enter(join joining) (*Snapshot, bool, error) {
 	}
 	switched := target.transport == TransportP2P && transport == TransportSFU
 	target.transport = transport
-	target.participants[join.userID] = &State{UserID: join.userID, JoinedAt: service.dependencies.Clock.Now()}
+	joiner.JoinedAt = service.dependencies.Clock.Now()
+	target.participants[join.userID] = joiner
 	all.byUser[join.userID] = join.room
 	return left, switched, nil
 }

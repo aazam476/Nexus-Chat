@@ -1464,6 +1464,10 @@ export type VoiceJoin = {
      * `channel:<id>` or `conversation:<id>`.
      */
     room: string;
+    /**
+     * Set by a device that cannot take part in a P2P mesh, such as the phone apps. The room then uses LiveKit, and the join is refused when the instance only allows direct calls.
+     */
+    liveKitOnly?: boolean;
 };
 
 /**
@@ -8238,7 +8242,7 @@ export type JoinVoiceErrors = {
      */
     404: Error;
     /**
-     * The call is at the admin's P2P cap (`call_full`).
+     * The call is at the admin's P2P cap (`call_full`), or the instance only allows direct calls and the device can only join through LiveKit (`call_direct_only`).
      */
     409: Error;
 };

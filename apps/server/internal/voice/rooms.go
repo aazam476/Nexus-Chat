@@ -50,6 +50,8 @@ type State struct {
 	Video      bool
 	Screen     bool
 	JoinedAt   time.Time
+	// LiveKitOnly is set when the participant's device cannot join a mesh.
+	LiveKitOnly bool
 }
 
 // sending reports whether the participant sends video or a screen.
@@ -139,6 +141,7 @@ func (all *rooms) shapeLocked(id RoomID, joiner uuid.UUID, changing *State) room
 		if state.sending() {
 			shape.senders++
 		}
+		shape.liveKitOnly = shape.liveKitOnly || state.LiveKitOnly
 	}
 	return shape
 }

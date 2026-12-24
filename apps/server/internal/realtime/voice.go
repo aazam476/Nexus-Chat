@@ -86,7 +86,11 @@ type voiceMovedData struct {
 func (hub *Hub) VoiceStateChanged(_ context.Context, audience []uuid.UUID, room voice.Snapshot) {
 	data := VoiceRoomData{Room: room.Room.String(), ServerID: room.ServerID, Transport: room.Transport, Participants: []VoiceParticipantData{}}
 	for _, state := range room.Participants {
-		data.Participants = append(data.Participants, VoiceParticipantData(state))
+		data.Participants = append(data.Participants, VoiceParticipantData{
+			UserID: state.UserID, SelfMute: state.SelfMute, SelfDeaf: state.SelfDeaf,
+			ServerMute: state.ServerMute, ServerDeaf: state.ServerDeaf,
+			Video: state.Video, Screen: state.Screen, JoinedAt: state.JoinedAt,
+		})
 	}
 	hub.SendToUsers(audience, TypeVoiceState, data)
 }

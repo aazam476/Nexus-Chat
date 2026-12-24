@@ -6266,7 +6266,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The call is at the admin's P2P cap (`call_full`).
+          description: >-
+            The call is at the admin's P2P cap (`call_full`), or the instance only allows direct calls
+            and the device can only join through LiveKit (`call_direct_only`).
           content:
             application/json:
               schema:
@@ -8752,6 +8754,11 @@ components:
         room:
           type: string
           description: "`channel:<id>` or `conversation:<id>`."
+        liveKitOnly:
+          type: boolean
+          description: >-
+            Set by a device that cannot take part in a P2P mesh, such as the phone apps. The room then uses
+            LiveKit, and the join is refused when the instance only allows direct calls.
     VoiceTransport:
       type: string
       description: p2p (a mesh through coturn) or sfu (LiveKit).
