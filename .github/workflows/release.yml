@@ -1,6 +1,11 @@
 # Publishes signed, multi-architecture images when a version tag such as
 # v0.1.0-beta.1 is pushed (spec §3.1). Nothing is pushed unless the image
 # passes the vulnerability scan and both release-gate runs first.
+#
+# It also builds the signed phone apps (ADR 0011: `eas build --local` on
+# GitHub's runners) once the release environment has their signing set up
+# and the repository variable MOBILE_RELEASE is "enabled". The bundles are
+# kept as workflow artifacts; uploading them to the stores is not wired up.
 name: Release
 
 on:
@@ -11,6 +16,7 @@ permissions:
   contents: read
 
 env:
+  EAS_CLI_VERSION: 28.5.0
   TRIVY_VERSION: 0.76.2
   TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
 
@@ -107,3 +113,50 @@ jobs:
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
       - name: Sign the image (keyless, via GitHub's OIDC identity)
         run: cosign sign --yes "ghcr.io/aazam476/${{ matrix.image }}@${{ steps.build.outputs.digest }}"
+
+  mobile:
+    name: Phone app (${{ matrix.platform }})
+    needs: [verify]
+    if: ${{ vars.MOBILE_RELEASE == 'enabled' }}
+    runs-on: ${{ matrix.runner }}
+    # Signing: EXPO_TOKEN and EAS_PROJECT_ID, plus the store credentials EAS
+    # keeps for the project (Android keystore, iOS distribution certificate
+    # and provisioning profile), live in the protected release environment.
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+            output: nexus-chat.aab
+          - platform: ios
+            runner: macos-15
+            output: nexus-chat.ipa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pnpm install --frozen-lockfile && pnpm --filter @nexus-chat/api-client build
+      - name: Build, signed
+        working-directory: apps/client
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+        run: |
+          npx --yes "eas-cli@${EAS_CLI_VERSION}" init --id "$EAS_PROJECT_ID" --non-interactive --force
+          npx --yes "eas-cli@${EAS_CLI_VERSION}" build --local --non-interactive \
+            --platform "${{ matrix.platform }}" --profile production --output "${{ matrix.output }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-${{ matrix.platform }}
+          path: apps/client/${{ matrix.output }}
+          retention-days: 30

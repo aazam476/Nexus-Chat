@@ -1,0 +1,15 @@
+Nexus Chat is chat and calls that stay private: every message, picture and call is end-to-end encrypted, so only the people in the conversation can read or hear it. Not the instance, not us.
+
+Use it on an instance you run yourself or one your community runs. Instances talk to each other, so you can message friends on other instances too.
+
+Direct and group messages, with replies, reactions, mentions, pictures and files.
+
+Servers with channels, threads, roles and custom emoji, for communities of any size.
+
+Voice and video calls and screen sharing, end-to-end encrypted, from two people to large groups.
+
+Search that runs on your device, so your messages are never searched on a server.
+
+Moderation that respects encryption: reports carry proof of what was said, checked on the moderator's device.
+
+Open source under the Apache 2.0 license. No ads, no tracking, no analytics.

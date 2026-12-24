@@ -1,0 +1,18 @@
+{
+  "collectsOrSharesData": true,
+  "encryptedInTransit": true,
+  "usersCanRequestDeletion": true,
+  "dataTypes": [
+    {
+      "category": "Device or other IDs",
+      "type": "Device or other IDs",
+      "collected": true,
+      "shared": false,
+      "processedEphemerally": false,
+      "required": false,
+      "purposes": [
+        "App functionality"
+      ]
+    }
+  ]
+}

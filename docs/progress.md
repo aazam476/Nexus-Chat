@@ -664,6 +664,17 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   the window needs a keyboard hook, and the hooks available are LGPL or
   unverifiable binaries).
 
+- Store distribution (M11): `apps/desktop/electron-builder.yml` builds
+  dmg, zip and Mac App Store packages, NSIS and MSIX on Windows, and
+  AppImage, deb and Flatpak on Linux; CI builds them all unsigned on each
+  push. The release workflow builds signed phone apps with
+  `eas build --local` (ADR 0011) once signing is set up. `store/`
+  generates every store's listing, the App Store and Play privacy
+  labels, the Flathub metainfo and the privacy policy from one
+  `listing.json`, and CI fails when they are stale. Uploads to the
+  stores, listing screenshots and the Mac App Store sandbox check on a
+  Mac are not done.
+
 ## Known issues
 
 - The worst-case 390px `admin-reports` visual check failed once with a

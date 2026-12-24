@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "generate": {
+      "inputs": ["$TURBO_DEFAULT$", "../apps/desktop/package.json"],
+      "outputs": ["generated/**", "PRIVACY.md"]
+    }
+  }
+}

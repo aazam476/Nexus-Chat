@@ -1,0 +1,1 @@
+encrypted,chat,messenger,private,secure,calls,self-hosted,community,e2ee

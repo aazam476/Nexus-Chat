@@ -1,0 +1,14 @@
+{
+  "collectsData": true,
+  "dataTypes": [
+    {
+      "category": "Identifiers",
+      "type": "Device ID",
+      "purposes": [
+        "App Functionality"
+      ],
+      "linkedToUser": false,
+      "usedForTracking": false
+    }
+  ]
+}

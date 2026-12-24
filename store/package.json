@@ -1,0 +1,17 @@
+{
+  "name": "@nexus-chat/store",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Store listings and privacy labels for every app store, generated from one source (listing.json).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "generate": "node src/cli.ts",
+    "test": "node --test --experimental-test-coverage --test-coverage-exclude='src/*.test.ts' --test-coverage-exclude=src/fixture.ts --test-coverage-exclude=src/cli.ts --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 src/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6"
+  }
+}

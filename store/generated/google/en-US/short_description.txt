@@ -1,0 +1,1 @@
+End-to-end encrypted chat and calls, on a server you or your community runs.
