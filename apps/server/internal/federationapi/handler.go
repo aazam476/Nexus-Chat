@@ -55,7 +55,9 @@ type Dependencies struct {
 	DirectMessages DirectMessages
 	Followers      Followers
 	Notices        Notices
-	Logger         *slog.Logger
+	// Deletions drops the remote accounts of users deleted at home.
+	Deletions Deletions
+	Logger    *slog.Logger
 }
 
 // Handler serves the federation API.
@@ -79,6 +81,7 @@ func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/key-packages:claim", handler.claim)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/relationship", handler.relationship)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/direct-messages", handler.directMessage)
+	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/deleted", handler.deleted)
 	return handler
 }
 

@@ -10,6 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
+type AccountDeletion struct {
+	UserID      uuid.UUID
+	RequestedAt time.Time
+	PurgeAfter  time.Time
+}
+
 type AccountToken struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -89,6 +95,14 @@ type ConversationRead struct {
 	UserID         uuid.UUID
 	LastReadID     int64
 	UpdatedAt      time.Time
+}
+
+type FederationDeletionNotice struct {
+	Domain        string
+	Username      string
+	CreatedAt     time.Time
+	Attempts      int32
+	NextAttemptAt time.Time
 }
 
 type FederationOutbox struct {

@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/aazam476/nexus-chat/apps/server/internal/accountdeletion"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/aazam476/nexus-chat/apps/server/internal/accounts"
@@ -90,6 +92,8 @@ type application struct {
 	*federationParts // how this instance talks to others
 	// social applies what other instances' users do towards this one's.
 	social *social.Service
+	// deletions purges deleted accounts and tells other instances.
+	deletions *accountdeletion.Service
 }
 
 // newApplication prepares everything the server needs before it accepts
@@ -310,6 +314,7 @@ func (app *application) serve(ctx context.Context, sockets listeners) error {
 	go servers.AuditPruner{Service: app.serverService, Logger: app.logger}.Run(ctx, auditPruneInterval)
 	go app.push.Run(ctx)
 	go app.outbox.Run(ctx) // events for other instances' users
+	go app.deletions.Run(ctx, deletionInterval)
 
 	var failure error
 	select {

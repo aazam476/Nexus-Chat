@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aazam476/nexus-chat/apps/server/internal/accountdeletion"
 	"github.com/aazam476/nexus-chat/apps/server/internal/accounts"
 	"github.com/aazam476/nexus-chat/apps/server/internal/admin"
 	"github.com/aazam476/nexus-chat/apps/server/internal/api"
@@ -38,6 +39,7 @@ import (
 type Features struct {
 	Accounts      *accounts.Handler
 	Admin         *admin.Handler
+	Deletion      *accountdeletion.Handler
 	Auth          *auth.Handler
 	Conversations *conversations.Handler
 	Delivery      *delivery.Handler
@@ -98,6 +100,7 @@ type (
 	identitiesHandler    = identities.Handler
 	instanceHandler      = instanceconfig.Handler
 	instanceAdminHandler = instanceadmin.Handler
+	deletionHandler      = accountdeletion.Handler
 	keyBackupHandler     = keybackup.Handler
 	keyPackagesHandler   = keypackages.Handler
 	linkPreviewHandler   = linkpreview.Handler
@@ -122,6 +125,7 @@ type handlers struct {
 	*attachmentsHandler
 	*authHandler
 	*conversationsHandler
+	*deletionHandler
 	*deliveryHandler
 	*healthHandler
 	*identitiesHandler
@@ -159,7 +163,7 @@ func NewHandler(features Features, options Options) http.Handler {
 			socialHandler: features.Social, conversationsHandler: features.Conversations, deliveryHandler: features.Delivery,
 			attachmentsHandler: features.Attachments, linkPreviewHandler: features.LinkPreviews, reportsHandler: features.Reports,
 			instanceAdminHandler: features.InstanceAdmin, pushHandler: features.Push, voiceHandler: features.Voice,
-			instancesHandler: features.Instances,
+			instancesHandler: features.Instances, deletionHandler: features.Deletion,
 		},
 		[]api.StrictMiddlewareFunc{requireSession(options.Authenticator, options.Logger)},
 		api.StrictHTTPServerOptions{

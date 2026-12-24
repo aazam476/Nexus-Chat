@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/aazam476/nexus-chat/apps/server/internal/accountdeletion"
+
 	"github.com/google/uuid"
 
 	accountsstore "github.com/aazam476/nexus-chat/apps/server/internal/accounts/store"
@@ -120,6 +122,8 @@ func (app *application) addSocialFeatures(features *httpserver.Features, configu
 	serverService := app.newServers(configuration, leaves, system)
 	app.serverService = serverService
 	features.Servers = servers.NewHandler(serverService)
+	app.deletions = app.newDeletions(configuration, serverService)
+	features.Deletion = accountdeletion.NewHandler(app.deletions)
 	socialService := app.newSocial(serverService, system)
 	features.Social = social.NewHandler(socialService)
 	conversationService := conversations.NewService(conversations.Dependencies{

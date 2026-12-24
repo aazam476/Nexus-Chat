@@ -1100,6 +1100,35 @@ func (q *Queries) ServerMemberIDs(ctx context.Context, serverID uuid.UUID) ([]uu
 	return items, nil
 }
 
+const serversOwnedBy = `-- name: ServersOwnedBy :many
+SELECT id, name FROM servers WHERE owner_id = $1 ORDER BY name, id
+`
+
+type ServersOwnedByRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (q *Queries) ServersOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]ServersOwnedByRow, error) {
+	rows, err := q.db.Query(ctx, serversOwnedBy, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ServersOwnedByRow
+	for rows.Next() {
+		var i ServersOwnedByRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setChannelAudience = `-- name: SetChannelAudience :exec
 UPDATE server_channels SET audience_id = $2 WHERE id = $1
 `
@@ -1145,6 +1174,22 @@ func (q *Queries) SetServerIcon(ctx context.Context, arg SetServerIconParams) er
 	return err
 }
 
+const setServerOwner = `-- name: SetServerOwner :exec
+
+UPDATE servers SET owner_id = $2 WHERE id = $1
+`
+
+type SetServerOwnerParams struct {
+	ID      uuid.UUID
+	OwnerID uuid.UUID
+}
+
+// Ownership
+func (q *Queries) SetServerOwner(ctx context.Context, arg SetServerOwnerParams) error {
+	_, err := q.db.Exec(ctx, setServerOwner, arg.ID, arg.OwnerID)
+	return err
+}
+
 const sharesServer = `-- name: SharesServer :one
 SELECT EXISTS (
     SELECT 1 FROM server_members a JOIN server_members b ON a.server_id = b.server_id
@@ -1171,6 +1216,26 @@ SELECT COALESCE(max(position), 0)::integer FROM server_roles WHERE server_id = $
 func (q *Queries) TopRolePosition(ctx context.Context, serverID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, topRolePosition, serverID)
 	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const transferTarget = `-- name: TransferTarget :one
+SELECT (u.home_domain IS NULL AND NOT EXISTS (SELECT 1 FROM account_deletions d WHERE d.user_id = u.id))::boolean
+FROM server_members m JOIN users u ON u.id = m.user_id
+WHERE m.server_id = $1 AND m.user_id = $2
+`
+
+type TransferTargetParams struct {
+	ServerID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Whether a member can take over a server: a local account that is not
+// being deleted.
+func (q *Queries) TransferTarget(ctx context.Context, arg TransferTargetParams) (bool, error) {
+	row := q.db.QueryRow(ctx, transferTarget, arg.ServerID, arg.UserID)
+	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
 }

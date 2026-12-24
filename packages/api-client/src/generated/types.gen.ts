@@ -4,6 +4,35 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AccountDeletion = {
+    requestedAt: string;
+    /**
+     * When the instance deletes the account, unless it is cancelled first.
+     */
+    deleteAfter: string;
+};
+
+export type AccountDeletionRefusal = {
+    code: 'owns_servers' | 'last_admin';
+    message: string;
+    /**
+     * The servers the account owns; empty for `last_admin`.
+     */
+    servers: Array<OwnedServer>;
+};
+
+export type OwnedServer = {
+    id: string;
+    name: string;
+};
+
+export type ServerOwnerTransfer = {
+    /**
+     * The member who will own the server.
+     */
+    userId: string;
+};
+
 export type InstanceDiscovery = {
     /**
      * The public domain, when one is set.
@@ -4230,6 +4259,100 @@ export type ListMyInstancesResponses = {
 
 export type ListMyInstancesResponse = ListMyInstancesResponses[keyof ListMyInstancesResponses];
 
+export type CancelMyAccountDeletionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/deletion';
+};
+
+export type CancelMyAccountDeletionErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * The account was not scheduled for deletion (`not_scheduled`).
+     */
+    404: Error;
+};
+
+export type CancelMyAccountDeletionError = CancelMyAccountDeletionErrors[keyof CancelMyAccountDeletionErrors];
+
+export type CancelMyAccountDeletionResponses = {
+    /**
+     * The deletion is cancelled.
+     */
+    204: void;
+};
+
+export type CancelMyAccountDeletionResponse = CancelMyAccountDeletionResponses[keyof CancelMyAccountDeletionResponses];
+
+export type GetMyAccountDeletionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/deletion';
+};
+
+export type GetMyAccountDeletionErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * The account is not scheduled for deletion (`not_scheduled`).
+     */
+    404: Error;
+};
+
+export type GetMyAccountDeletionError = GetMyAccountDeletionErrors[keyof GetMyAccountDeletionErrors];
+
+export type GetMyAccountDeletionResponses = {
+    /**
+     * The account is scheduled for deletion.
+     */
+    200: AccountDeletion;
+};
+
+export type GetMyAccountDeletionResponse = GetMyAccountDeletionResponses[keyof GetMyAccountDeletionResponses];
+
+export type ScheduleMyAccountDeletionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/deletion';
+};
+
+export type ScheduleMyAccountDeletionErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * This change needs a recent login (`reauthentication_required`): the
+     * session must have logged in, or confirmed the password with
+     * `POST /api/v1/auth/reauthenticate`, in the last 10 minutes.
+     *
+     */
+    403: Error;
+    /**
+     * The account owns servers (`owns_servers`, listed), or is the instance's last admin (`last_admin`).
+     */
+    409: AccountDeletionRefusal;
+};
+
+export type ScheduleMyAccountDeletionError = ScheduleMyAccountDeletionErrors[keyof ScheduleMyAccountDeletionErrors];
+
+export type ScheduleMyAccountDeletionResponses = {
+    /**
+     * Scheduled; when it will happen.
+     */
+    200: AccountDeletion;
+};
+
+export type ScheduleMyAccountDeletionResponse = ScheduleMyAccountDeletionResponses[keyof ScheduleMyAccountDeletionResponses];
+
 export type GetUserProfileData = {
     body?: never;
     path: {
@@ -6458,6 +6581,49 @@ export type ListServerMembersResponses = {
 };
 
 export type ListServerMembersResponse = ListServerMembersResponses[keyof ListServerMembersResponses];
+
+export type TransferServerOwnershipData = {
+    body: ServerOwnerTransfer;
+    path: {
+        serverId: string;
+    };
+    query?: never;
+    url: '/api/v1/servers/{serverId}/owner';
+};
+
+export type TransferServerOwnershipErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * You do not own the server (`missing_permission`), or this needs a recent login (`reauthentication_required`).
+     */
+    403: Error;
+    /**
+     * No such server, or you are not in it (`server_not_found`); or no such member (`member_not_found`).
+     */
+    404: Error;
+    /**
+     * The member is yourself, has an account on another instance, or is deleting their account (`cannot_own`).
+     */
+    422: Error;
+};
+
+export type TransferServerOwnershipError = TransferServerOwnershipErrors[keyof TransferServerOwnershipErrors];
+
+export type TransferServerOwnershipResponses = {
+    /**
+     * The member owns the server now.
+     */
+    204: void;
+};
+
+export type TransferServerOwnershipResponse = TransferServerOwnershipResponses[keyof TransferServerOwnershipResponses];
 
 export type LeaveServerData = {
     body?: never;

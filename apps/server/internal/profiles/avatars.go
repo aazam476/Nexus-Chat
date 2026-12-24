@@ -20,7 +20,8 @@ type Picture struct {
 	ContentType string
 }
 
-func avatarKey(id uuid.UUID) string {
+// AvatarKey is where an avatar picture is stored in the file store.
+func AvatarKey(id uuid.UUID) string {
 	return "avatars/" + id.String()
 }
 
@@ -43,7 +44,7 @@ func (service *Service) SetAvatar(ctx context.Context, userID uuid.UUID, upload 
 		return store.User{}, err
 	}
 	id := uuid.Must(uuid.NewV7())
-	if err := service.dependencies.Files.Save(ctx, avatarKey(id), processed.Data); err != nil {
+	if err := service.dependencies.Files.Save(ctx, AvatarKey(id), processed.Data); err != nil {
 		return store.User{}, err
 	}
 	format := string(processed.Format)
@@ -80,7 +81,7 @@ func (service *Service) OpenAvatar(ctx context.Context, id uuid.UUID) (Picture, 
 	if err != nil {
 		return Picture{}, fmt.Errorf("finding picture: %w", err)
 	}
-	content, err := service.dependencies.Files.Open(ctx, avatarKey(id))
+	content, err := service.dependencies.Files.Open(ctx, AvatarKey(id))
 	if err != nil {
 		return Picture{}, fmt.Errorf("opening picture: %w", err)
 	}
@@ -96,7 +97,7 @@ func (service *Service) deleteOld(ctx context.Context, previous store.User) {
 // deleteFile removes a picture's file. A failure only leaves an unused
 // file behind, which is logged rather than failing the request.
 func (service *Service) deleteFile(ctx context.Context, id uuid.UUID) {
-	if err := service.dependencies.Files.Delete(ctx, avatarKey(id)); err != nil {
+	if err := service.dependencies.Files.Delete(ctx, AvatarKey(id)); err != nil {
 		service.dependencies.Logger.WarnContext(ctx, "could not delete old profile picture", slog.Any("error", err))
 	}
 }

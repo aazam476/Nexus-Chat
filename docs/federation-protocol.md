@@ -197,6 +197,15 @@ member's devices reach it through their home's relay, and claim key
 packages and identities through federation as server members do. The app
 answers `502 peer_unreachable` when the user's home does not answer.
 
+When an account is deleted ([privacy.md](privacy.md)), its home instance
+sends `POST /users/{username}/deleted` with an empty JSON body, signed by
+the instance, to every instance it knows: those with a remote account
+there and those its users have used servers on. The receiver deletes the
+remote account `username@sender`, with its memberships, friendships and
+blocks, and answers `204` whether or not it knew the user, so the sender
+can resend. The sender retries failures with growing waits, up to a day
+apart, for 30 days.
+
 Permissions are always enforced by the hosting instance. The home instance
 also enforces its own policy (for example, a suspended user is blocked
 locally).

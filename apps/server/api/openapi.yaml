@@ -2256,6 +2256,77 @@ paths:
                 $ref: "#/components/schemas/MyInstances"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/users/me/deletion:
+    get:
+      operationId: getMyAccountDeletion
+      summary: When my account will be deleted, if I asked
+      tags: [users]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The account is scheduled for deletion.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The account is not scheduled for deletion (`not_scheduled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: scheduleMyAccountDeletion
+      summary: Delete my account after a grace period
+      description: |
+        The account keeps working for 30 days, and its owner can cancel the
+        deletion until then. After that the instance deletes the account,
+        its devices, sessions, profile, friendships and memberships, and
+        tells the other instances it knows to delete their copies. The
+        encrypted messages it sent stay in their conversations, with no
+        sender. Needs a recent login. Refused while the account owns
+        servers, which must be given away or deleted first, and for the
+        instance's last admin. Asking again changes nothing.
+      tags: [users]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Scheduled; when it will happen.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/ReauthenticationRequired"
+        "409":
+          description: The account owns servers (`owns_servers`, listed), or is the instance's last admin (`last_admin`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionRefusal"
+    delete:
+      operationId: cancelMyAccountDeletion
+      summary: Keep my account
+      tags: [users]
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: The deletion is cancelled.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The account was not scheduled for deletion (`not_scheduled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/users/{userId}:
     get:
       operationId: getUserProfile
@@ -4404,6 +4475,56 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), or the owner leaving (`owner_cannot_leave`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/servers/{serverId}/owner:
+    parameters:
+      - name: serverId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: transferServerOwnership
+      summary: Give the server to another member (owner only)
+      description: |
+        The new owner must be a member with an account on this instance
+        that is not being deleted. Needs a recent login. The old owner
+        stays a member with their roles. An owner must give away or delete
+        each server before deleting their account.
+      tags: [servers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerOwnerTransfer"
+      responses:
+        "204":
+          description: The member owns the server now.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: You do not own the server (`missing_permission`), or this needs a recent login (`reauthentication_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such server, or you are not in it (`server_not_found`); or no such member (`member_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: The member is yourself, has an account on another instance, or is deleting their account (`cannot_own`).
           content:
             application/json:
               schema:
@@ -6623,6 +6744,52 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    AccountDeletion:
+      type: object
+      additionalProperties: false
+      required: [requestedAt, deleteAfter]
+      properties:
+        requestedAt:
+          type: string
+          format: date-time
+        deleteAfter:
+          type: string
+          format: date-time
+          description: When the instance deletes the account, unless it is cancelled first.
+    AccountDeletionRefusal:
+      type: object
+      additionalProperties: false
+      required: [code, message, servers]
+      properties:
+        code:
+          type: string
+          enum: [owns_servers, last_admin]
+        message:
+          type: string
+        servers:
+          type: array
+          description: The servers the account owns; empty for `last_admin`.
+          items:
+            $ref: "#/components/schemas/OwnedServer"
+    OwnedServer:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    ServerOwnerTransfer:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: The member who will own the server.
     InstanceDiscovery:
       type: object
       required: [push_key, vapid_key]

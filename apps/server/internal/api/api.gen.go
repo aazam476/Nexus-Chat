@@ -19,6 +19,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountDeletionRefusalCode.
+const (
+	AccountDeletionRefusalCodeLastAdmin   AccountDeletionRefusalCode = "last_admin"
+	AccountDeletionRefusalCodeOwnsServers AccountDeletionRefusalCode = "owns_servers"
+)
+
+// Valid indicates whether the value is a known member of the AccountDeletionRefusalCode enum.
+func (e AccountDeletionRefusalCode) Valid() bool {
+	switch e {
+	case AccountDeletionRefusalCodeLastAdmin:
+		return true
+	case AccountDeletionRefusalCodeOwnsServers:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditEntryTargetKind.
 const (
 	AuditEntryTargetKindChannel AuditEntryTargetKind = "channel"
@@ -783,6 +801,25 @@ func (e ListServerReportsParamsStatus) Valid() bool {
 		return false
 	}
 }
+
+// AccountDeletion defines model for AccountDeletion.
+type AccountDeletion struct {
+	// DeleteAfter When the instance deletes the account, unless it is cancelled first.
+	DeleteAfter time.Time `json:"deleteAfter"`
+	RequestedAt time.Time `json:"requestedAt"`
+}
+
+// AccountDeletionRefusal defines model for AccountDeletionRefusal.
+type AccountDeletionRefusal struct {
+	Code    AccountDeletionRefusalCode `json:"code"`
+	Message string                     `json:"message"`
+
+	// Servers The servers the account owns; empty for `last_admin`.
+	Servers []OwnedServer `json:"servers"`
+}
+
+// AccountDeletionRefusalCode defines model for AccountDeletionRefusal.Code.
+type AccountDeletionRefusalCode string
 
 // AdminServer defines model for AdminServer.
 type AdminServer struct {
@@ -1593,6 +1630,12 @@ type OverrideSpec struct {
 // OverrideTargetKind defines model for OverrideTargetKind.
 type OverrideTargetKind string
 
+// OwnedServer defines model for OwnedServer.
+type OwnedServer struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
 // PasswordResetRequest defines model for PasswordResetRequest.
 type PasswordResetRequest struct {
 	Email string `json:"email"`
@@ -1945,6 +1988,12 @@ type ServerMember struct {
 
 	// User Enough to show another user in a list.
 	User UserSummary `json:"user"`
+}
+
+// ServerOwnerTransfer defines model for ServerOwnerTransfer.
+type ServerOwnerTransfer struct {
+	// UserId The member who will own the server.
+	UserId openapi_types.UUID `json:"userId"`
 }
 
 // ServerRole defines model for ServerRole.
@@ -2702,6 +2751,9 @@ type KickServerMemberJSONRequestBody = Sanction
 // TimeoutServerMemberJSONRequestBody defines body for TimeoutServerMember for application/json ContentType.
 type TimeoutServerMemberJSONRequestBody = TimeoutSpec
 
+// TransferServerOwnershipJSONRequestBody defines body for TransferServerOwnership for application/json ContentType.
+type TransferServerOwnershipJSONRequestBody = ServerOwnerTransfer
+
 // ResolveServerReportJSONRequestBody defines body for ResolveServerReport for application/json ContentType.
 type ResolveServerReportJSONRequestBody = ReportResolution
 
@@ -3232,6 +3284,9 @@ type ServerInterface interface {
 	// TimeoutServerMember Time a member out (TIMEOUT_MEMBERS)
 	// (PUT /api/v1/servers/{serverId}/members/{userId}/timeout)
 	TimeoutServerMember(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID, userId openapi_types.UUID)
+	// TransferServerOwnership Give the server to another member (owner only)
+	// (PUT /api/v1/servers/{serverId}/owner)
+	TransferServerOwnership(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID)
 	// ListChannelReadStates Your read state in each text channel of the server you can see
 	// (GET /api/v1/servers/{serverId}/read-state)
 	ListChannelReadStates(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID)
@@ -3280,6 +3335,15 @@ type ServerInterface interface {
 	// SetAvatar Upload my profile picture
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(w http.ResponseWriter, r *http.Request, params SetAvatarParams)
+	// CancelMyAccountDeletion Keep my account
+	// (DELETE /api/v1/users/me/deletion)
+	CancelMyAccountDeletion(w http.ResponseWriter, r *http.Request)
+	// GetMyAccountDeletion When my account will be deleted, if I asked
+	// (GET /api/v1/users/me/deletion)
+	GetMyAccountDeletion(w http.ResponseWriter, r *http.Request)
+	// ScheduleMyAccountDeletion Delete my account after a grace period
+	// (POST /api/v1/users/me/deletion)
+	ScheduleMyAccountDeletion(w http.ResponseWriter, r *http.Request)
 	// ListMyInstances Instances I use servers or DMs on
 	// (GET /api/v1/users/me/instances)
 	ListMyInstances(w http.ResponseWriter, r *http.Request)
@@ -7430,6 +7494,32 @@ func (siw *ServerInterfaceWrapper) TimeoutServerMember(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// TransferServerOwnership operation middleware
+func (siw *ServerInterfaceWrapper) TransferServerOwnership(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TransferServerOwnership(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListChannelReadStates operation middleware
 func (siw *ServerInterfaceWrapper) ListChannelReadStates(w http.ResponseWriter, r *http.Request) {
 
@@ -7880,6 +7970,48 @@ func (siw *ServerInterfaceWrapper) SetAvatar(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// CancelMyAccountDeletion operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyAccountDeletion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyAccountDeletion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyAccountDeletion operation middleware
+func (siw *ServerInterfaceWrapper) GetMyAccountDeletion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyAccountDeletion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScheduleMyAccountDeletion operation middleware
+func (siw *ServerInterfaceWrapper) ScheduleMyAccountDeletion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScheduleMyAccountDeletion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyInstances operation middleware
 func (siw *ServerInterfaceWrapper) ListMyInstances(w http.ResponseWriter, r *http.Request) {
 
@@ -8291,6 +8423,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.SetAvatar)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/me/status", wrapper.SetStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/instances", wrapper.ListMyInstances)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/me/deletion", wrapper.CancelMyAccountDeletion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/deletion", wrapper.GetMyAccountDeletion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/users/me/deletion", wrapper.ScheduleMyAccountDeletion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{userId}", wrapper.GetUserProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/key-packages", wrapper.GetKeyPackageStock)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/key-packages", wrapper.UploadKeyPackages)
@@ -8352,6 +8487,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/servers/{serverId}", wrapper.GetServer)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/servers/{serverId}", wrapper.UpdateServer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/servers/{serverId}/members", wrapper.ListServerMembers)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/servers/{serverId}/owner", wrapper.TransferServerOwnership)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/servers/{serverId}/members/me", wrapper.LeaveServer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/servers/{serverId}/members/{userId}/kick", wrapper.KickServerMember)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/servers/{serverId}/members/{userId}/timeout", wrapper.EndServerMemberTimeout)
@@ -19830,6 +19966,93 @@ func (response TimeoutServerMember422JSONResponse) VisitTimeoutServerMemberRespo
 	return err
 }
 
+type TransferServerOwnershipRequestObject struct {
+	ServerId openapi_types.UUID `json:"serverId"`
+	Body     *TransferServerOwnershipJSONRequestBody
+}
+
+type TransferServerOwnershipResponseObject interface {
+	VisitTransferServerOwnershipResponse(w http.ResponseWriter) error
+}
+
+type TransferServerOwnership204Response struct {
+}
+
+func (response TransferServerOwnership204Response) VisitTransferServerOwnershipResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TransferServerOwnership400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response TransferServerOwnership400JSONResponse) VisitTransferServerOwnershipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferServerOwnership401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response TransferServerOwnership401JSONResponse) VisitTransferServerOwnershipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferServerOwnership403JSONResponse Error
+
+func (response TransferServerOwnership403JSONResponse) VisitTransferServerOwnershipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferServerOwnership404JSONResponse Error
+
+func (response TransferServerOwnership404JSONResponse) VisitTransferServerOwnershipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TransferServerOwnership422JSONResponse Error
+
+func (response TransferServerOwnership422JSONResponse) VisitTransferServerOwnershipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListChannelReadStatesRequestObject struct {
 	ServerId openapi_types.UUID `json:"serverId"`
 }
@@ -20981,6 +21204,163 @@ func (response SetAvatar429JSONResponse) VisitSetAvatarResponse(w http.ResponseW
 	return err
 }
 
+type CancelMyAccountDeletionRequestObject struct {
+}
+
+type CancelMyAccountDeletionResponseObject interface {
+	VisitCancelMyAccountDeletionResponse(w http.ResponseWriter) error
+}
+
+type CancelMyAccountDeletion204Response struct {
+}
+
+func (response CancelMyAccountDeletion204Response) VisitCancelMyAccountDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelMyAccountDeletion401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelMyAccountDeletion401JSONResponse) VisitCancelMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAccountDeletion404JSONResponse Error
+
+func (response CancelMyAccountDeletion404JSONResponse) VisitCancelMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAccountDeletionRequestObject struct {
+}
+
+type GetMyAccountDeletionResponseObject interface {
+	VisitGetMyAccountDeletionResponse(w http.ResponseWriter) error
+}
+
+type GetMyAccountDeletion200JSONResponse AccountDeletion
+
+func (response GetMyAccountDeletion200JSONResponse) VisitGetMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAccountDeletion401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetMyAccountDeletion401JSONResponse) VisitGetMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAccountDeletion404JSONResponse Error
+
+func (response GetMyAccountDeletion404JSONResponse) VisitGetMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMyAccountDeletionRequestObject struct {
+}
+
+type ScheduleMyAccountDeletionResponseObject interface {
+	VisitScheduleMyAccountDeletionResponse(w http.ResponseWriter) error
+}
+
+type ScheduleMyAccountDeletion200JSONResponse AccountDeletion
+
+func (response ScheduleMyAccountDeletion200JSONResponse) VisitScheduleMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMyAccountDeletion401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ScheduleMyAccountDeletion401JSONResponse) VisitScheduleMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMyAccountDeletion403JSONResponse struct {
+	ReauthenticationRequiredJSONResponse
+}
+
+func (response ScheduleMyAccountDeletion403JSONResponse) VisitScheduleMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScheduleMyAccountDeletion409JSONResponse AccountDeletionRefusal
+
+func (response ScheduleMyAccountDeletion409JSONResponse) VisitScheduleMyAccountDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyInstancesRequestObject struct {
 }
 
@@ -22098,6 +22478,9 @@ type StrictServerInterface interface {
 	// TimeoutServerMember Time a member out (TIMEOUT_MEMBERS)
 	// (PUT /api/v1/servers/{serverId}/members/{userId}/timeout)
 	TimeoutServerMember(ctx context.Context, request TimeoutServerMemberRequestObject) (TimeoutServerMemberResponseObject, error)
+	// TransferServerOwnership Give the server to another member (owner only)
+	// (PUT /api/v1/servers/{serverId}/owner)
+	TransferServerOwnership(ctx context.Context, request TransferServerOwnershipRequestObject) (TransferServerOwnershipResponseObject, error)
 	// ListChannelReadStates Your read state in each text channel of the server you can see
 	// (GET /api/v1/servers/{serverId}/read-state)
 	ListChannelReadStates(ctx context.Context, request ListChannelReadStatesRequestObject) (ListChannelReadStatesResponseObject, error)
@@ -22146,6 +22529,15 @@ type StrictServerInterface interface {
 	// SetAvatar Upload my profile picture
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(ctx context.Context, request SetAvatarRequestObject) (SetAvatarResponseObject, error)
+	// CancelMyAccountDeletion Keep my account
+	// (DELETE /api/v1/users/me/deletion)
+	CancelMyAccountDeletion(ctx context.Context, request CancelMyAccountDeletionRequestObject) (CancelMyAccountDeletionResponseObject, error)
+	// GetMyAccountDeletion When my account will be deleted, if I asked
+	// (GET /api/v1/users/me/deletion)
+	GetMyAccountDeletion(ctx context.Context, request GetMyAccountDeletionRequestObject) (GetMyAccountDeletionResponseObject, error)
+	// ScheduleMyAccountDeletion Delete my account after a grace period
+	// (POST /api/v1/users/me/deletion)
+	ScheduleMyAccountDeletion(ctx context.Context, request ScheduleMyAccountDeletionRequestObject) (ScheduleMyAccountDeletionResponseObject, error)
 	// ListMyInstances Instances I use servers or DMs on
 	// (GET /api/v1/users/me/instances)
 	ListMyInstances(ctx context.Context, request ListMyInstancesRequestObject) (ListMyInstancesResponseObject, error)
@@ -26872,6 +27264,39 @@ func (sh *strictHandler) TimeoutServerMember(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// TransferServerOwnership operation middleware
+func (sh *strictHandler) TransferServerOwnership(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID) {
+	var request TransferServerOwnershipRequestObject
+
+	request.ServerId = serverId
+
+	var body TransferServerOwnershipJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.TransferServerOwnership(ctx, request.(TransferServerOwnershipRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TransferServerOwnership")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TransferServerOwnershipResponseObject); ok {
+		if err := validResponse.VisitTransferServerOwnershipResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListChannelReadStates operation middleware
 func (sh *strictHandler) ListChannelReadStates(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID) {
 	var request ListChannelReadStatesRequestObject
@@ -27328,6 +27753,78 @@ func (sh *strictHandler) SetAvatar(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetAvatarResponseObject); ok {
 		if err := validResponse.VisitSetAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyAccountDeletion operation middleware
+func (sh *strictHandler) CancelMyAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	var request CancelMyAccountDeletionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelMyAccountDeletion(ctx, request.(CancelMyAccountDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyAccountDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyAccountDeletionResponseObject); ok {
+		if err := validResponse.VisitCancelMyAccountDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyAccountDeletion operation middleware
+func (sh *strictHandler) GetMyAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	var request GetMyAccountDeletionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyAccountDeletion(ctx, request.(GetMyAccountDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyAccountDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyAccountDeletionResponseObject); ok {
+		if err := validResponse.VisitGetMyAccountDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScheduleMyAccountDeletion operation middleware
+func (sh *strictHandler) ScheduleMyAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	var request ScheduleMyAccountDeletionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ScheduleMyAccountDeletion(ctx, request.(ScheduleMyAccountDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScheduleMyAccountDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScheduleMyAccountDeletionResponseObject); ok {
+		if err := validResponse.VisitScheduleMyAccountDeletionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

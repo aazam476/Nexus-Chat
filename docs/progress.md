@@ -137,7 +137,7 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   and linking or unlinking a provider need the session to have logged in,
   or confirmed its password (`POST /api/v1/auth/reauthenticate`), within
   the last 10 minutes, so a stolen session cannot add its own way back in.
-  Account deletion (later) uses the same check.
+  Account deletion uses the same check.
 
 - Mutation testing with gremlins in CI on every authentication package:
   89–100% of mutants caught, against a 70% minimum (ADR 0001).

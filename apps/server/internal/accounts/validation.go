@@ -73,6 +73,9 @@ func (validator *Validator) CheckPassword(plain string) error {
 	return validator.breached.Check(plain)
 }
 
+// ValidUsername reports whether name is a username this instance allows.
+func ValidUsername(name string) bool { return usernamePattern.MatchString(name) }
+
 func validateUsername(username string) error {
 	if !usernamePattern.MatchString(username) {
 		return errors.New("must be 3–32 characters using only a–z, 0–9, underscores and dots")

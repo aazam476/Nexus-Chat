@@ -220,3 +220,18 @@ JOIN server_members them ON them.user_id = u.id
 JOIN server_members me ON me.server_id = them.server_id AND me.user_id = sqlc.arg(user_id)
 WHERE u.id <> sqlc.arg(user_id) AND (u.username ILIKE sqlc.arg(pattern)::text ESCAPE '\' OR u.display_name ILIKE sqlc.arg(pattern)::text ESCAPE '\')
 ORDER BY u.display_name, u.id LIMIT 20;
+
+-- Ownership
+
+-- name: SetServerOwner :exec
+UPDATE servers SET owner_id = $2 WHERE id = $1;
+
+-- name: TransferTarget :one
+-- Whether a member can take over a server: a local account that is not
+-- being deleted.
+SELECT (u.home_domain IS NULL AND NOT EXISTS (SELECT 1 FROM account_deletions d WHERE d.user_id = u.id))::boolean
+FROM server_members m JOIN users u ON u.id = m.user_id
+WHERE m.server_id = $1 AND m.user_id = $2;
+
+-- name: ServersOwnedBy :many
+SELECT id, name FROM servers WHERE owner_id = $1 ORDER BY name, id;
