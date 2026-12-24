@@ -52,7 +52,7 @@ func TestChannelsWithOneAudienceShareAGroup(t *testing.T) {
 	general := channelNamed(t, details, "general")
 	require.NotNil(t, general.AudienceID)
 	assert.Len(t, general.MLSGroupID, 16)
-	assert.Nil(t, channelNamed(t, details, "General").AudienceID, "voice channels have no group")
+	assert.Equal(t, general.AudienceID, channelNamed(t, details, "General").AudienceID, "voice channels share the group of their audience")
 
 	_, err := f.service.CreateChannel(t.Context(), owner, NewChannel{Kind: KindText, Name: "books"})
 	require.NoError(t, err)
@@ -84,10 +84,20 @@ func TestARestrictedChannelMovesToItsOwnGroup(t *testing.T) {
 	assert.Equal(t, sorted(ada, grace, sam), f.audienceMembers(t, *general.AudienceID))
 	assert.Empty(t, f.leaves.removals, "nobody loses a channel they could see")
 
-	// Grace loses the open channel: she leaves its group, and only hers.
+	// Grace loses the open text channel but still sees the voice channel,
+	// which keeps the group: the text channel moves to a new one without her.
 	require.NoError(t, f.service.SetOverride(t.Context(), owner, general.ID, Override{TargetKind: TargetMember, TargetID: grace, Deny: permissions.ViewChannel}))
-	assert.Equal(t, []removal{{audienceID: *general.AudienceID, userID: grace}}, f.leaves.removals)
-	assert.Equal(t, sorted(ada, sam), f.audienceMembers(t, *general.AudienceID))
+	hidden := f.channel(t, owner, "general")
+	require.NotEqual(t, general.AudienceID, hidden.AudienceID)
+	assert.Equal(t, sorted(ada, sam), f.audienceMembers(t, *hidden.AudienceID))
+	assert.Equal(t, general.AudienceID, f.channel(t, owner, "General").AudienceID)
+	assert.Empty(t, f.leaves.removals)
+
+	// Hidden from the voice channel too, she leaves its group, and only hers.
+	voice := f.channel(t, owner, "General")
+	require.NoError(t, f.service.SetOverride(t.Context(), owner, voice.ID, Override{TargetKind: TargetMember, TargetID: grace, Deny: permissions.ViewChannel}))
+	assert.Contains(t, f.leaves.removals, removal{audienceID: *general.AudienceID, userID: grace})
+	assert.NotContains(t, f.audienceMembers(t, *f.channel(t, owner, "General").AudienceID), grace)
 }
 
 func TestLeavingTheServerLeavesEveryGroup(t *testing.T) {
@@ -173,14 +183,14 @@ func TestChannelGrantsReportDatabaseFailures(t *testing.T) {
 // someone who left the server leaves the groups no channel uses.
 func TestPlanningReusesAnUnusedGroup(t *testing.T) {
 	server, owner, member, departed := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	used, unused, retired, channel := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	used, unused, retired, channel, lounge := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	later := time.Now().Add(time.Hour)
 	snapshot := store.AudienceSnapshot{
 		Server:  store.Server{ID: server, OwnerID: owner},
 		Roles:   []store.ServerRole{{ID: uuid.New(), Everyone: true, Permissions: int64(permissions.DefaultEveryone)}},
 		Members: []store.ListServerMembersRow{{UserID: owner}, {UserID: member, TimedOutUntil: &later}},
 		Channels: []store.ServerChannel{
-			{ID: channel, Kind: KindText}, {ID: uuid.New(), Kind: KindVoice},
+			{ID: channel, Kind: KindText}, {ID: lounge, Kind: KindVoice}, {ID: uuid.New(), Kind: KindCategory},
 		},
 		Audiences: []store.ListAudiencesRow{{ID: used}, {ID: unused}, {ID: retired}},
 		AudienceMembers: []store.ListAudienceMembersRow{
@@ -194,7 +204,7 @@ func TestPlanningReusesAnUnusedGroup(t *testing.T) {
 		return uuid.Nil, nil
 	})
 	assert.Empty(t, plan.Create)
-	assert.Equal(t, []store.SetChannelAudienceParams{{ID: channel, AudienceID: &unused}}, plan.Assign)
+	assert.ElementsMatch(t, []store.SetChannelAudienceParams{{ID: channel, AudienceID: &unused}, {ID: lounge, AudienceID: &unused}}, plan.Assign, "voice channels share the text channel's audience")
 	assert.Empty(t, plan.Add, "the timed-out member is already in the reused group")
 	assert.Equal(t, []store.RemoveAudienceMemberParams{{ConversationID: retired, UserID: departed}}, plan.Remove)
 }

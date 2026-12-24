@@ -73,9 +73,19 @@ func TestChannelMessagesTravelInTheirAudienceGroup(t *testing.T) {
 	assert.Contains(t, string(archive), messageID)
 	assert.Contains(t, string(archive), base64.StdEncoding.EncodeToString(general.MlsGroupID))
 
-	// Hidden from Carol: she can no longer reach the channel, and the
-	// group carries a directive for her devices' removal.
-	call(bob.Token, http.MethodPut, base+"/channels/"+general.ID+"/overrides/member/"+carol.ID, `{"allow": [], "deny": ["VIEW_CHANNEL"]}`, http.StatusNoContent)
+	// Hidden from Carol, with the voice channel that shares the group: she
+	// can no longer reach the channel, and the group carries a directive for
+	// her devices' removal.
+	var lounge string
+	for _, channel := range details.Channels {
+		if channel.Name == "General" {
+			require.Equal(t, general.AudienceID, channel.AudienceID)
+			lounge = channel.ID
+		}
+	}
+	for _, hidden := range []string{general.ID, lounge} {
+		call(bob.Token, http.MethodPut, base+"/channels/"+hidden+"/overrides/member/"+carol.ID, `{"allow": [], "deny": ["VIEW_CHANNEL"]}`, http.StatusNoContent)
+	}
 	call(carol.Token, http.MethodGet, base+"/channels/"+general.ID+"/archive", "", http.StatusNotFound)
 	call(carol.Token, http.MethodGet, group+"/mls/messages", "", http.StatusNotFound)
 	require.NoError(t, json.Unmarshal(call(bob.Token, http.MethodGet, group+"/mls/messages", "", http.StatusOK), &messages))

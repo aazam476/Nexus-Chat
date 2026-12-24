@@ -2,7 +2,9 @@
  * A server's audiences as the messaging engine needs them
  * (docs/e2ee-design.md §3.1): the text channels this user can see, grouped
  * by the MLS group that carries them, and who of the members may read a
- * channel's history from before they joined.
+ * channel's history from before they joined. A group that carries only
+ * voice channels is listed too, with no text channels, since calls there
+ * take their media keys from it (§9).
  */
 import type { ServerDetails, ServerMember } from "@nexus-chat/api-client";
 
@@ -24,12 +26,11 @@ export function audiencesOf(details: ServerDetails, members: readonly ServerMemb
   };
   const channelsByAudience = new Map<string, string[]>();
   for (const channel of details.channels) {
-    if (channel.kind === "text" && channel.audienceId !== undefined) {
-      channelsByAudience.set(channel.audienceId, [
-        ...(channelsByAudience.get(channel.audienceId) ?? []),
-        channel.id,
-      ]);
+    if (channel.audienceId === undefined || (channel.kind !== "text" && channel.kind !== "voice")) {
+      continue;
     }
+    const known = channelsByAudience.get(channel.audienceId) ?? [];
+    channelsByAudience.set(channel.audienceId, channel.kind === "text" ? [...known, channel.id] : known);
   }
   return [...channelsByAudience].map(([audienceId, channelIds]) => ({
     serverId: details.server.id,

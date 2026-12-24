@@ -161,7 +161,7 @@ func TestANewServerHasEveryoneAndStarterChannels(t *testing.T) {
 	assert.ElementsMatch(t, []string{"category:Text channels", "category:Voice channels", "text:general", "voice:General"}, names)
 	general := channelNamed(t, details, "general")
 	assert.Len(t, general.MLSGroupID, 16)
-	assert.Nil(t, channelNamed(t, details, "General").MLSGroupID)
+	assert.Equal(t, general.MLSGroupID, channelNamed(t, details, "General").MLSGroupID, "the voice channel shares the audience")
 
 	list, err := f.service.List(t.Context(), ada)
 	require.NoError(t, err)

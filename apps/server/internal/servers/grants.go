@@ -30,7 +30,7 @@ func (service *Service) ChannelGrant(ctx context.Context, ref delivery.ChannelRe
 		return delivery.ChannelGrant{}, err
 	}
 	mine := a.inChannel(channel.ID)
-	if channel.AudienceID == nil || !mine.Has(permissions.ViewChannel) {
+	if channel.Kind != KindText || channel.AudienceID == nil || !mine.Has(permissions.ViewChannel) {
 		return delivery.ChannelGrant{}, delivery.ErrNotFound
 	}
 	grant := delivery.ChannelGrant{
@@ -63,7 +63,7 @@ func (service *Service) ChannelTypingRecipients(ctx context.Context, channelID u
 	if err != nil {
 		return nil, err
 	}
-	if channel.AudienceID == nil || !a.inChannel(channel.ID).Has(permissions.SendMessages) {
+	if channel.Kind != KindText || channel.AudienceID == nil || !a.inChannel(channel.ID).Has(permissions.SendMessages) {
 		return nil, ErrCannotType
 	}
 	members, err := service.store.AudienceMemberIDs(ctx, *channel.AudienceID)
@@ -95,7 +95,7 @@ func (service *Service) TextChannels(ctx context.Context, serverID uuid.UUID, us
 	}
 	visible := []uuid.UUID{}
 	for _, channel := range channels {
-		if channel.AudienceID != nil && a.inChannel(channel.ID).Has(permissions.ViewChannel) {
+		if channel.Kind == KindText && channel.AudienceID != nil && a.inChannel(channel.ID).Has(permissions.ViewChannel) {
 			visible = append(visible, channel.ID)
 		}
 	}

@@ -43,7 +43,9 @@ const details: ServerDetails = {
     channel("staff", "text", "a2", [
       { targetKind: "role", targetId: "everyone", allow: [], deny: ["READ_HISTORY_BEFORE_JOIN"] },
     ]),
-    channel("lounge", "voice"),
+    channel("lounge", "voice", "a1"),
+    channel("stage", "voice", "a3"),
+    channel("unassigned", "voice"),
   ],
   myRoleIds: [],
   permissions: ["VIEW_CHANNEL"],
@@ -58,6 +60,8 @@ describe("a server's audiences", () => {
     expect(audiences.map(({ audienceId, channelIds }) => ({ audienceId, channelIds }))).toEqual([
       { audienceId: "a1", channelIds: ["general", "books"] },
       { audienceId: "a2", channelIds: ["staff"] },
+      // A group with only voice channels is opened too, for their call keys.
+      { audienceId: "a3", channelIds: [] },
     ]);
     const [open, staff] = audiences;
     expect(open?.mayReadHistory("sam", "general")).toBe(true);

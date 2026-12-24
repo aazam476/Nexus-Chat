@@ -14,6 +14,8 @@ import (
 
 // Audiences (docs/e2ee-design.md §3.1): every text channel is encrypted in
 // the MLS group of its audience, the members who hold VIEW_CHANNEL on it.
+// Voice channels have audiences too: their calls' media keys come from the
+// group (§9).
 // Channels with the same audience share one group. After every change to a
 // server, its audiences are worked out again: each set of channels that
 // share an audience keeps the group most of them are already in, so a new
@@ -86,7 +88,7 @@ func planAudiences(snapshot store.AudienceSnapshot, now time.Time, identity audi
 	return plan
 }
 
-// groupByAudience groups the text channels by who can see them: the groups
+// groupByAudience groups the text and voice channels by who can see them: the groups
 // with most channels first, then those with most people, so when a channel
 // is hidden from some, the larger audience keeps the group and fewer
 // people have to join a new one.
@@ -94,7 +96,7 @@ func groupByAudience(snapshot store.AudienceSnapshot, now time.Time) []audienceG
 	accesses := memberAccesses(snapshot, now)
 	byKey := map[string]*audienceGroup{}
 	for _, channel := range snapshot.Channels {
-		if channel.Kind != KindText {
+		if channel.Kind != KindText && channel.Kind != KindVoice {
 			continue
 		}
 		var users []uuid.UUID
