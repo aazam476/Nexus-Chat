@@ -342,7 +342,9 @@
     "unread_one": "1 unread message",
     "newGroup": "New group",
     "mentions": "{{count}} unread mentions of you",
-    "mentions_one": "1 unread mention of you"
+    "mentions_one": "1 unread mention of you",
+    "onInstance": "On {{domain}}",
+    "loadingInstance": "Opening the instance this conversation is on…"
   },
   "conversation": {
     "back": "Back",
@@ -410,14 +412,14 @@
     "back": "Back",
     "add": "Add a friend",
     "username": "Username",
-    "usernameHint": "Their username on this instance",
+    "usernameHint": "Their username, or name@instance for someone on another instance",
     "send": "Send request",
     "sent": "Request sent to {{name}}.",
     "sendFailed": "That request could not be sent. Check the username; they may not accept requests.",
     "incoming": "Requests for you",
     "outgoing": "Requests you sent",
     "friends": "Your friends",
-    "none": "No friends yet. Add someone by their username.",
+    "none": "No friends yet. Add someone by their username, or by name@instance.",
     "accept": "Accept",
     "decline": "Decline",
     "cancel": "Cancel request",

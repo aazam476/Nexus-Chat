@@ -62,11 +62,11 @@ function FriendList({ friends, state }: { friends: Friends; state: FriendsState 
   const [failed, setFailed] = useState<string>();
   const message = (contact: Contact) => () => {
     setFailed(undefined);
-    void state.message(contact.user.id).then((id) => {
-      if (id === undefined) {
+    void state.message(contact.user).then((place) => {
+      if (place === undefined) {
         setFailed(t("friends.messageFailed", { name: isolate(contact.user.displayName) }));
       } else {
-        router.push({ pathname: "/conversation/[id]", params: { id } });
+        router.push({ pathname: "/conversation/[id]", params: { ...place } });
       }
     });
   };

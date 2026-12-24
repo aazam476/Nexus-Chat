@@ -2,6 +2,7 @@ import { ConversationLayout } from "@nexus-chat/ui";
 import { useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 
+import { InstanceRoute } from "../../src/screens/conversations/InstanceRoute";
 import { messengerOf, useMessaging } from "../../src/messaging/MessagingContext";
 import type { Payload } from "../../src/messaging/payload";
 import { AttachmentsContext, useAttachments } from "../../src/messaging/useAttachments";
@@ -16,8 +17,8 @@ import { MessageList } from "../../src/screens/conversation/MessageList";
 import { useComposer } from "../../src/screens/conversation/useComposer";
 import { conversationModeration } from "../../src/screens/servers/useMessageModeration";
 
-/** One conversation: its messages and the composer, end-to-end encrypted. */
-export default function ConversationScreen(): ReactNode {
+/** The screen, in the scope of the instance hosting the conversation. */
+function ConversationScreenBody(): ReactNode {
   const { id } = useLocalSearchParams<{ id: string }>();
   const messenger = messengerOf(useMessaging());
   const open = useConversation(id);
@@ -55,5 +56,14 @@ export default function ConversationScreen(): ReactNode {
         </ConversationLayout>
       </MentionNamesContext>
     </AttachmentsContext>
+  );
+}
+
+/** One conversation: its messages and the composer, end-to-end encrypted. */
+export default function ConversationScreen(): ReactNode {
+  return (
+    <InstanceRoute>
+      <ConversationScreenBody />
+    </InstanceRoute>
   );
 }

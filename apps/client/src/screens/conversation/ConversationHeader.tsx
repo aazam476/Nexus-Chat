@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { HttpsWarning } from "../../components/HttpsWarning";
 import { useConnection } from "../../connection/ConnectionContext";
+import { useOpenHere } from "../../federation/scope";
 import { conversationName } from "../../messaging/conversationName";
 import type { Messenger } from "../../messaging/messenger";
 import type { OpenConversation } from "../../messaging/useConversation";
@@ -23,6 +24,7 @@ export interface ConversationHeaderProps {
 export function ConversationHeader({ open, messenger }: ConversationHeaderProps): ReactNode {
   const { t } = useTranslation();
   const { user } = useConnection();
+  const openHere = useOpenHere();
   const { conversation } = open;
   return (
     <Stack gap="xs">
@@ -41,7 +43,7 @@ export function ConversationHeader({ open, messenger }: ConversationHeaderProps)
         <Link
           label={t("conversation.groupSettings")}
           onPress={() => {
-            router.push({ pathname: "/group/[id]", params: { id: conversation.id } });
+            openHere("/group/[id]", conversation.id);
           }}
           testID="open-group-settings"
         />

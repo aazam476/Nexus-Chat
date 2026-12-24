@@ -1,9 +1,10 @@
 /**
- * The other instances this user has servers on (ADR 0019), for every
+ * The other instances this user has servers or DMs on (ADR 0019), for every
  * screen: each one's relayed client, the user's account there and its
  * messenger, and which instance each known server lives on. They are
  * listed by the home instance (`GET /api/v1/users/me/instances`) once
- * messaging is ready; joining a server elsewhere adds its instance. The
+ * messaging is ready; joining a server elsewhere adds its instance, and
+ * so does `instances_update`, when someone there starts a DM. The
  * gateway's `federated_event` frames carry a domain, and new MLS messages
  * for another instance's groups are applied by that instance's messenger.
  */
@@ -44,6 +45,12 @@ export const InstancesContext = createContext<Instances>(nothing);
 function conversationOf(data: unknown): string | undefined {
   const id = (data as { conversationId?: unknown } | null)?.conversationId;
   return typeof id === "string" ? id : undefined;
+}
+
+/** The domain an `instances_update` event names, if any. */
+function domainIn(data: unknown): string | undefined {
+  const domain = (data as { domain?: unknown } | null)?.domain;
+  return typeof domain === "string" && domain !== "" ? domain : undefined;
 }
 
 interface Registry {
@@ -168,6 +175,11 @@ export function InstancesProvider({
   });
   const loading = useListedInstances(messenger, open);
   useGatewayEvents((event) => {
+    const added =
+      event.type === "instances_update" && event.domain === undefined ? domainIn(event.data) : undefined;
+    if (added !== undefined) {
+      void open(added);
+    }
     const conversationId = conversationOf(event.data);
     const instance = instances.find((each) => each.domain === event.domain);
     if (event.type === "mls_messages" && instance !== undefined && conversationId !== undefined) {

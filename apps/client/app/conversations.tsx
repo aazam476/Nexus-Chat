@@ -7,6 +7,7 @@ import { HttpsWarning } from "../src/components/HttpsWarning";
 import { useConnection } from "../src/connection/ConnectionContext";
 import { useConversations } from "../src/messaging/useConversations";
 import { ConversationList } from "../src/screens/conversations/ConversationList";
+import { OtherInstancesConversations } from "../src/screens/conversations/OtherInstances";
 
 /** The user's direct and group messages. */
 export default function Conversations(): ReactNode {
@@ -42,6 +43,7 @@ export default function Conversations(): ReactNode {
         />
       </Stack>
       <ConversationList conversations={conversations} selfId={user.id} />
+      <OtherInstancesConversations />
     </Screen>
   );
 }

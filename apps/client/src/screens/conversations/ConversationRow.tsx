@@ -1,10 +1,10 @@
 import type { Conversation } from "@nexus-chat/api-client";
 import { Avatar, Badge, ListRow } from "@nexus-chat/ui";
-import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useConnection } from "../../connection/ConnectionContext";
+import { useOpenHere } from "../../federation/scope";
 import { conversationName, othersIn } from "../../messaging/conversationName";
 import { mentionsUser } from "../../messaging/mentions";
 import type { TimelineItem } from "../../messaging/timeline";
@@ -46,6 +46,7 @@ export function ConversationRow({
 }: ConversationRowProps): ReactNode {
   const { t } = useTranslation();
   const { address } = useConnection();
+  const openHere = useOpenHere();
   const timeline = useTimeline(conversation.id);
   const name = conversationName(conversation, selfId, t);
   const avatar =
@@ -70,7 +71,7 @@ export function ConversationRow({
       }
       emphasized={unread > 0}
       onPress={() => {
-        router.push({ pathname: "/conversation/[id]", params: { id: conversation.id } });
+        openHere("/conversation/[id]", conversation.id);
       }}
       testID={`conversation-${conversation.id}`}
     />

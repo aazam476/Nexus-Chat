@@ -637,6 +637,21 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   browsers call in all three voice modes, across a live move to LiveKit,
   with decrypted video arriving each time.
 
+- Federation (M10, ADR 0019, Proposed): instances discover each other at
+  `/.well-known/nexus-chat`, sign every request (RFC 9421) and obey the
+  admin's allow and block lists. A user joins and uses a server on another
+  instance through their home instance's relay (`/federated/{domain}`),
+  which turns each request into a signed act as the user; the hosting
+  instance serves it as their remote account (`name@home`) and sends
+  their events back through an outbox. The app lists other instances'
+  servers and DMs beside the home ones, joins with another instance's
+  invite link, and calls there through LiveKit. Friend requests, accepts,
+  declines, unfriending and blocks reach users on other instances
+  (`name@domain`), and DMs and group DMs with them are hosted by the
+  instance of the user who starts them, after that user's home allows it
+  under their privacy settings. The two-instance suite runs both
+  instances, with browsers on each.
+
 ## Known issues
 
 - Phone calls are built but have not run on a phone: there is no device or
@@ -647,6 +662,15 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   devices. On phones there are no speaking rings yet, and on iOS a screen
   share covers the app itself only (sharing other apps needs a broadcast
   extension).
+
+- Federation gaps (ADR 0019): the hosting instance's answers to relayed
+  acts are not signed in v1, so the home instance trusts its TLS
+  connection for them; calls on another instance always use LiveKit; a
+  block sent to another instance is best effort and not retried if that
+  instance is down; `name@` this instance's own domain is not mapped to
+  the local user; a server deep-linked before the instance list loads
+  opens as the home instance's; and DMs hosted on another instance are
+  not yet in on-device search.
 
 - Threads open full screen on every device. On wide screens the spec puts
   them in a side panel next to the channel; that comes with the desktop

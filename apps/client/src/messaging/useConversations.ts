@@ -8,6 +8,7 @@ import { listConversations, type Conversation } from "@nexus-chat/api-client";
 import { useCallback, useEffect, useState } from "react";
 
 import { useConnection } from "../connection/ConnectionContext";
+import { useScopedInstance } from "../federation/scope";
 import { useGatewayEvents } from "../realtime/GatewayContext";
 import { messengerOf, useMessaging } from "./MessagingContext";
 import { buildTimeline, newestDeliveryId, type TimelineItem } from "./timeline";
@@ -21,8 +22,13 @@ export function useConversations(): { conversations: Conversation[] | undefined;
   const reload = useCallback(() => {
     setVersion((count) => count + 1);
   }, []);
+  const scoped = useScopedInstance();
   useGatewayEvents((event) => {
-    if (event.type === "conversation_update" || event.type === "relationship_update") {
+    // Another instance's events are for that instance's conversations.
+    if (
+      (event.type === "conversation_update" || event.type === "relationship_update") &&
+      event.domain === scoped?.domain
+    ) {
       reload();
     }
   });
