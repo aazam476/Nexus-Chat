@@ -677,9 +677,6 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
 
 ## Known issues
 
-- The worst-case 390px `admin-reports` visual check failed once with a
-  shorter page (900px instead of 1072px) and passed on 21 reruns; the
-  failing capture was not kept, so the cause is not known yet.
 - Phone calls are built but have not run on a phone: there is no device or
   simulator here, and the native side is only tested against a stand-in for
   LiveKit's native modules. Phones join every call through LiveKit, since

@@ -208,7 +208,8 @@ const adminScreens: Screen[] = [
     open: adminPage("admin-users", (data) => data.messaging.contacts.at(-1)?.displayName ?? ""),
   },
   { name: "admin-servers", open: adminPage("admin-servers", (data) => data.servers.name) },
-  { name: "admin-reports", open: adminPage("admin-reports", () => "Resolve") },
+  // Not "Resolve", which the "Resolved" filter also matches before the report loads.
+  { name: "admin-reports", open: adminPage("admin-reports", () => "What was done") },
 ];
 
 const screens: Screen[] = [
