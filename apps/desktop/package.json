@@ -1,6 +1,6 @@
 {
   "name": "@nexus-chat/desktop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "The Nexus Chat desktop app for Windows, macOS and Linux: the web build in an Electron window.",
   "license": "Apache-2.0",
@@ -10,13 +10,18 @@
     "start": "pnpm build && electron .",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "jest --coverage"
+    "test": "jest --coverage",
+    "package": "pnpm build && electron-builder --publish never"
   },
   "devDependencies": {
     "@types/jest": "30.0.0",
     "@types/node": "26.6.6",
     "electron": "45.2.3",
+    "electron-builder": "26.18.0",
     "jest": "30.5.2",
     "ts-jest": "29.4.15"
-  }
+  },
+  "author": "Nexus Chat contributors",
+  "homepage": "https://github.com/aazam476/nexus-chat",
+  "desktopName": "nexus-chat.desktop"
 }

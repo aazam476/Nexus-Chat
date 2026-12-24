@@ -14,6 +14,7 @@ export default tseslint.config(
   {
     ignores: [
       "**/dist/**",
+      "apps/desktop/release/**",
       "**/coverage/**",
       "**/generated/**",
       "**/node_modules/**",

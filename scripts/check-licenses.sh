@@ -9,7 +9,7 @@
 set -euo pipefail
 
 go_allowed="Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC,MPL-2.0,0BSD,Unlicense,CC0-1.0"
-js_allowed="Apache-2.0;MIT;BSD-2-Clause;BSD-3-Clause;ISC;MPL-2.0;0BSD;Unlicense;CC0-1.0;BlueOak-1.0.0;Python-2.0;CC-BY-3.0;CC-BY-4.0;(MIT OR CC0-1.0)"
+js_allowed="Apache-2.0;MIT;BSD-2-Clause;BSD-3-Clause;ISC;MPL-2.0;0BSD;Unlicense;CC0-1.0;BlueOak-1.0.0;Python-2.0;CC-BY-3.0;CC-BY-4.0;WTFPL;(MIT OR CC0-1.0)"
 
 kind="$1"
 directory="$2"

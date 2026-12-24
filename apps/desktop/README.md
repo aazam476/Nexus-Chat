@@ -2,8 +2,7 @@
 
 The Nexus Chat app for Windows, macOS and Linux: the client's web build in
 an Electron window, with its own screen picker for calls, a tray, and a
-global mute key during calls (ADR 0020). Packaging arrives later in
-milestone M11.
+global mute key during calls (ADR 0020).
 
 ## Run it
 
@@ -15,6 +14,28 @@ pnpm --filter @nexus-chat/desktop start
 ```
 
 `NEXUS_WEB_DIR` points the app at another web build.
+
+## Package it
+
+```bash
+pnpm --filter @nexus-chat/client build:web
+pnpm --filter @nexus-chat/desktop package -- --linux AppImage
+```
+
+`electron-builder.yml` describes every package: dmg, zip and Mac App
+Store on macOS; an NSIS installer and an MSIX package (`appx`) for the
+Microsoft Store on Windows; AppImage, deb and Flatpak on Linux. Each OS
+builds its own. The packages go to `release/`, with the web build in
+`resources/web`. CI builds all of them unsigned on every push
+("Desktop packages"). The Flatpak build needs `flatpak` and
+`flatpak-builder`, with the Flathub remote added.
+
+Signing needs certificates that live in the release environment:
+`CSC_LINK` and `CSC_KEY_PASSWORD` (Developer ID and Mac App Store, with
+`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` for
+notarizing), and a Windows code-signing certificate. The Mac App Store
+build also needs the store's provisioning profile, and its sandbox has
+not yet been tried on a Mac (see `docs/platform-support.md` §1).
 
 ## How it is put together
 

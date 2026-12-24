@@ -146,6 +146,7 @@ runtime dependencies.
 | -------------------------------- | ----------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `electron`                       | 45.2.3                  | MIT     | The desktop shell the spec names (spec §2); its install script downloads the Electron binary and checks it against the release's checksums |
 | `@types/node`                    | 26.6.6                  | MIT     | Node.js types for the main process (dev)                                                                                                   |
+| `electron-builder`               | 26.18.0                 | MIT     | Builds the store and download packages (dmg, Mac App Store, NSIS, MSIX, AppImage, deb, Flatpak) from one config (dev)                      |
 | `jest`, `ts-jest`, `@types/jest` | 30.5.2, 29.4.15, 30.0.0 | MIT     | Test runner required by the spec (dev)                                                                                                     |
 
 ## TypeScript: `@nexus-chat/e2e` (dev only)
@@ -205,6 +206,10 @@ licenses, which appear only in development dependencies:
 - Python-2.0: the PSF license of `argparse`, a permissive license
 - CC-BY-3.0 and CC-BY-4.0: data files (SPDX license lists, browser data)
   that require attribution only
+- WTFPL: `truncate-utf8-bytes`, which electron-builder uses to shorten
+  file names while packaging the desktop app; a permissive license with no
+  conditions, and the package is not in the app
 
-GPL, LGPL and AGPL are never allowed. CI proves the check works by running it
+GPL, LGPL and AGPL are never allowed, including when compiled into a
+package whose own metadata says otherwise (ADR 0020 found one such case). CI proves the check works by running it
 against `scripts/license-fixtures/gpl-dependency`, which must fail.

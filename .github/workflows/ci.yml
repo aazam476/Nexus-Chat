@@ -186,6 +186,62 @@ jobs:
             maestro-debug
           retention-days: 14
 
+  desktop-packages:
+    name: Desktop packages (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Unsigned builds of every package the stores and direct downloads use,
+    # kept for a week to try. Signing needs the certificates in the release
+    # environment; the Mac App Store build is only useful signed, so it is
+    # not built here.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            targets: --linux AppImage deb flatpak
+          - os: windows-2025
+            targets: --win nsis appx
+          - os: macos-15
+            targets: --mac dmg zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install the Flatpak tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build the web client and the desktop shell
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @nexus-chat/api-client build
+          pnpm --filter @nexus-chat/client build:web
+          pnpm --filter @nexus-chat/desktop build
+      - name: Package, unsigned
+        shell: bash
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --publish never ${{ matrix.targets }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ runner.os }}
+          path: |
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.flatpak
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.appx
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+          retention-days: 7
+
   load:
     name: Load smoke test (k6)
     runs-on: ubuntu-24.04

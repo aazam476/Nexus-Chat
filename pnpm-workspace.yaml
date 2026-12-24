@@ -10,9 +10,13 @@ packages:
 # Electron's install script downloads the Electron binary for this
 # platform, checked against the checksums published with the release; the
 # desktop app cannot start without it.
+# electron-winstaller (pulled in by electron-builder) prepares Squirrel
+# installers for Windows; the desktop app builds NSIS and MSIX packages
+# instead, so its script stays disabled.
 allowBuilds:
   "@parcel/watcher": false
   electron: true
+  electron-winstaller: false
 
 # Security overrides for transitive dependencies, removed once the parent
 # package ships the fix itself (see docs/dependencies.md).

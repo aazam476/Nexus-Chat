@@ -1,0 +1,109 @@
+# Packages the desktop app for every store and direct download:
+#   macOS: dmg and zip (Developer ID), and mas (Mac App Store)
+#   Windows: nsis installer, and appx (MSIX package for the Microsoft Store)
+#   Linux: AppImage, deb, and flatpak (for Flathub)
+# CI builds unsigned packages (see .github/workflows/ci.yml, "desktop
+# packages"); signing needs the certificates in the release environment.
+appId: org.nexuschat.desktop
+productName: Nexus Chat
+copyright: Copyright © 2026 Nexus Chat contributors
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*.js
+  - assets/*.png
+  - package.json
+# The client's web build, which main.ts serves from resources/web.
+extraResources:
+  - from: ../client/dist
+    to: web
+asar: true
+publish: null
+
+mac:
+  artifactName: nexus-chat-${version}-${arch}.${ext}
+  category: public.app-category.social-networking
+  icon: assets/icon.png
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSCameraUsageDescription: Nexus Chat uses the camera for video calls.
+    NSMicrophoneUsageDescription: Nexus Chat uses the microphone for calls.
+    NSAudioCaptureUsageDescription: Nexus Chat shares a window's sound when you share your screen.
+mas:
+  target:
+    - target: mas
+      arch: [universal]
+  hardenedRuntime: false
+  entitlements: build/entitlements.mas.plist
+  entitlementsInherit: build/entitlements.mas.inherit.plist
+  entitlementsLoginHelper: build/entitlements.mas.inherit.plist
+
+win:
+  icon: assets/icon.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: appx
+      arch: [x64, arm64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: nexus-chat-setup-${version}-${arch}.${ext}
+appx:
+  applicationId: NexusChat
+  identityName: NexusChat.NexusChat
+  displayName: Nexus Chat
+  publisherDisplayName: Nexus Chat
+  # The Store assigns the real publisher; this stands in for unsigned builds.
+  publisher: CN=Nexus Chat
+  backgroundColor: "#3A4BD0"
+  capabilities: [internetClient, microphone, webcam]
+
+linux:
+  icon: assets/icon.png
+  category: Network
+  synopsis: End-to-end encrypted chat and calls
+  description: Nexus Chat is end-to-end encrypted chat and calls on an instance you or your community runs.
+  executableName: nexus-chat
+  maintainer: Nexus Chat contributors
+  syncDesktopName: true
+  artifactName: nexus-chat-${version}-${arch}.${ext}
+  target:
+    - target: AppImage
+      arch: [x64, arm64]
+    - target: deb
+      arch: [x64, arm64]
+    - target: flatpak
+      arch: [x64]
+  desktop:
+    entry:
+      Categories: Network;InstantMessaging;Chat;
+      StartupWMClass: Nexus Chat
+deb:
+  depends: [libnotify4, libxtst6, libnss3]
+flatpak:
+  runtime: org.freedesktop.Platform
+  runtimeVersion: "24.08"
+  sdk: org.freedesktop.Sdk
+  base: org.electronjs.Electron2.BaseApp
+  baseVersion: "24.08"
+  # Screen sharing, the camera and notifications go through the desktop
+  # portals; the tray needs the StatusNotifier service.
+  finishArgs:
+    - --share=ipc
+    - --share=network
+    - --socket=wayland
+    - --socket=fallback-x11
+    - --socket=pulseaudio
+    - --device=dri
+    - --talk-name=org.freedesktop.Notifications
+    - --talk-name=org.kde.StatusNotifierWatcher
