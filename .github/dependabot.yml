@@ -16,6 +16,10 @@ updates:
       # (docs/dependencies.md). Remove once both support it.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # ts-mls carries patches/ts-mls@1.6.4.patch (ADR 0002). A new
+      # release means checking the fix and cache against it and moving the
+      # patch, which an update cannot do, so it is updated by hand.
+      - dependency-name: ts-mls
     groups:
       javascript: { patterns: ["*"] }
   - package-ecosystem: github-actions

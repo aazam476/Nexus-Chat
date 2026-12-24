@@ -2,7 +2,8 @@
 
 Every runtime dependency has a one-line justification here or in an ADR
 (spec §0.3). Versions are pinned exactly in `go.mod` and `package.json`;
-Dependabot proposes updates weekly.
+Dependabot proposes updates weekly, except for `ts-mls`, whose patch has
+to be checked and moved by hand with each release.
 
 ## Go: shipped in the server binary
 
