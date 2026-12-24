@@ -630,7 +630,12 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   user can set each person's volume, use push to talk (hold the backquote
   key), pick the microphone and camera, and moderators can server-mute,
   deafen and move people. The Admin panel sets the voice mode and the
-  direct-call limit, and warns when coturn is down.
+  direct-call limit, and warns when coturn is down. Tiles say when
+  someone's connection is weak or lost. Changing the voice mode moves live
+  mesh calls to LiveKit. The phone apps join through LiveKit with its
+  native frame cryptor (see Known issues). The release gate has two
+  browsers call in all three voice modes, across a live move to LiveKit,
+  with decrypted video arriving each time.
 
 ## Known issues
 
