@@ -120,10 +120,7 @@ func (app *application) addSocialFeatures(features *httpserver.Features, configu
 	serverService := app.newServers(configuration, leaves, system)
 	app.serverService = serverService
 	features.Servers = servers.NewHandler(serverService)
-	socialService := social.NewService(social.Dependencies{
-		Store: socialstore.New(app.pool), Notifier: app.hub, Servers: serverService,
-		Limiter: ratelimit.New(ratelimit.PerMinute(30, 10), system), Clock: system,
-	})
+	socialService := app.newSocial(serverService, system)
 	features.Social = social.NewHandler(socialService)
 	conversationService := conversations.NewService(conversations.Dependencies{
 		Store: conversationsstore.NewWriter(app.pool), Policy: socialService, Notifier: app.hub, Members: leaves, Clock: system,
@@ -158,6 +155,16 @@ func (app *application) addSocialFeatures(features *httpserver.Features, configu
 	features.Reports = app.newReports(deliveryService, serverService, configuration)
 	features.InstanceAdmin = app.newInstanceAdmin(serverService, configuration)
 	return nil
+}
+
+// newSocial makes the social graph, which reaches other instances' users
+// through their own instances.
+func (app *application) newSocial(serverService *servers.Service, system clock.Clock) *social.Service {
+	app.social = social.NewService(social.Dependencies{
+		Store: socialstore.New(app.pool), Notifier: app.hub, Servers: serverService,
+		Limiter: ratelimit.New(ratelimit.PerMinute(30, 10), system), Clock: system, Peers: app.remote.Peers(),
+	})
+	return app.social
 }
 
 // newDelivery makes the delivery service and the push notifications it

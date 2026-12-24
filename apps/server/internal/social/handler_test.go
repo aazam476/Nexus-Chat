@@ -184,17 +184,26 @@ func TestStoreFailuresAreReported(t *testing.T) {
 	for _, call := range []string{"FindUserByUsername", "Relationship", "GetPrivacy", "InsertFriendRequest"} {
 		require.ErrorIs(t, send(handler(call)), errDown, call)
 	}
+	// A request to accept or decline and a friendship to end, so each call
+	// gets as far as the store.
+	kim, lin := f.user(t, "kim"), f.user(t, "lin")
+	working := NewService(Dependencies{Store: f.queries, Notifier: f.notices, Servers: NoServers{}, Limiter: limiter{}, Clock: clock.Fixed{Time: now}})
+	_, _, err := working.SendRequest(t.Context(), kim, "ada")
+	require.NoError(t, err)
+	_, _, err = working.SendRequest(t.Context(), lin, "ada")
+	require.NoError(t, err)
+	require.NoError(t, working.Accept(t.Context(), ada, lin))
 	calls := map[string]func(h *Handler) error{
 		"AcceptFriendRequest": func(h *Handler) error {
-			_, err := h.AcceptFriendRequest(as(t, ada), api.AcceptFriendRequestRequestObject{UserId: grace})
+			_, err := h.AcceptFriendRequest(as(t, ada), api.AcceptFriendRequestRequestObject{UserId: kim})
 			return err
 		},
 		"DeleteFriendRequest": func(h *Handler) error {
-			_, err := h.DeleteFriendRequest(as(t, ada), api.DeleteFriendRequestRequestObject{UserId: grace})
+			_, err := h.DeleteFriendRequest(as(t, ada), api.DeleteFriendRequestRequestObject{UserId: kim})
 			return err
 		},
 		"DeleteFriendship": func(h *Handler) error {
-			_, err := h.RemoveFriend(as(t, ada), api.RemoveFriendRequestObject{UserId: grace})
+			_, err := h.RemoveFriend(as(t, ada), api.RemoveFriendRequestObject{UserId: lin})
 			return err
 		},
 		"UserExists": func(h *Handler) error {
@@ -246,6 +255,6 @@ func TestStoreFailuresAreReported(t *testing.T) {
 	}
 	servers := NewService(Dependencies{Store: f.queries, Servers: failingServers{}, Limiter: limiter{}, Notifier: f.notices, Clock: clock.Fixed{Time: now}})
 	require.NoError(t, NewService(Dependencies{Store: f.queries, Notifier: f.notices, Clock: clock.Fixed{Time: now}}).SetPrivacy(t.Context(), grace, Privacy{WhoCanDirectMessage: "friends", WhoCanFriendRequest: "server_members"}))
-	_, _, err := servers.SendRequest(t.Context(), ada, "grace")
+	_, _, err = servers.SendRequest(t.Context(), ada, "grace")
 	require.ErrorIs(t, err, errDown)
 }

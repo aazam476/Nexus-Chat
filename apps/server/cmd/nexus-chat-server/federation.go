@@ -100,7 +100,7 @@ func (app *application) federationAPI(api http.Handler) http.Handler {
 	return federationapi.NewHandler(federationapi.Dependencies{
 		Verifier: app.verifier, Users: accountsstore.New(app.pool), Identities: app.identities,
 		KeyPackages: app.keyPackages, Remote: app.remote, Recipients: eventsstore.New(app.pool), Events: app.hub,
-		Logger: app.logger,
+		Relationships: app.social, Logger: app.logger,
 	}, api)
 }
 

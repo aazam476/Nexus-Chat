@@ -153,6 +153,7 @@ All under `api_base`, JSON bodies, idempotent by `Nexus-Request-Id`.
 | `POST /attachments/{id}:download-url`       | home → hosting         | Short-lived signed URL for ciphertext download                                           |
 | `POST /users/{username}/deleted`            | home → all known peers | Account deletion: drop data                                                              |
 | `POST /reports`                             | home → hosting         | User report about content in a hosted server                                             |
+| `POST /users/{username}/relationship`       | home → home            | A user's friend request, accept, decline, unfriend, block or unblock towards `username`  |
 
 In v1, `GET /users/{username}/identity` takes the place of `/devices`: it
 returns the published identity (`master_public_key`,
@@ -163,6 +164,21 @@ prove themselves with the certificate in their MLS credential
 of `device_id`, `key_package` (base64) and `last_resort`, and is limited per
 claiming instance like claims by users. The per-action endpoints of the
 table that `POST /act` covers are not built in v1 (ADR 0019).
+
+Friend requests, friendships and blocks between users of two instances
+are kept on both. Each instance has a remote account for the other side's
+user, and every change one of its users makes is sent to the other user's
+home as `POST /users/{username}/relationship`, signed for that user, with
+`{"action": "request" | "accept" | "delete" | "remove" | "block" |
+"unblock"}`. The receiver applies it as the sender's remote account, under
+its own user's privacy settings, and answers `{"relationship": ...}`, the
+sender's relationship afterwards, or an error code (`not_allowed`,
+`already_friends`, `already_requested`, `not_found`, `rate_limited`). A
+request, accept, decline or unfriend is sent first and done only if the
+other side agrees, so a request their settings refuse is refused here too;
+a block holds at once whether or not the other side hears of it. Users
+send requests to `name@domain`; the app answers `502 peer_unreachable`
+when that instance does not answer.
 
 Permissions are always enforced by the hosting instance. The home instance
 also enforces its own policy (for example, a suspended user is blocked

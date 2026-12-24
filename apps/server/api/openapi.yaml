@@ -2685,6 +2685,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/friends/requests/{userId}/accept:
     parameters:
       - name: userId
@@ -2712,6 +2714,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/friends/requests/{userId}:
     parameters:
       - name: userId
@@ -2739,6 +2743,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/friends/{userId}:
     parameters:
       - name: userId
@@ -2766,6 +2772,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/blocks:
     get:
       operationId: listBlocked
@@ -6589,6 +6597,14 @@ components:
             $ref: "#/components/schemas/Error"
     ValidationFailed:
       description: One or more fields are invalid (`validation_failed`); `fields` lists them.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    PeerUnreachable:
+      description: |
+        The other user's instance did not answer, or refused to be contacted
+        (`peer_unreachable`).
       content:
         application/json:
           schema:

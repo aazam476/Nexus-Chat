@@ -2377,6 +2377,9 @@ type DomainRequired = Error
 // Forbidden defines model for Forbidden.
 type Forbidden = Error
 
+// PeerUnreachable defines model for PeerUnreachable.
+type PeerUnreachable = Error
+
 // ProviderNotFound defines model for ProviderNotFound.
 type ProviderNotFound = Error
 
@@ -8416,6 +8419,8 @@ type BadRequestJSONResponse Error
 type DomainRequiredJSONResponse Error
 
 type ForbiddenJSONResponse Error
+
+type PeerUnreachableJSONResponse Error
 
 type ProviderNotFoundJSONResponse Error
 
@@ -14888,6 +14893,20 @@ func (response SendFriendRequest429JSONResponse) VisitSendFriendRequestResponse(
 	return err
 }
 
+type SendFriendRequest502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response SendFriendRequest502JSONResponse) VisitSendFriendRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteFriendRequestRequestObject struct {
 	UserId openapi_types.UUID `json:"userId"`
 }
@@ -14942,6 +14961,20 @@ func (response DeleteFriendRequest404JSONResponse) VisitDeleteFriendRequestRespo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFriendRequest502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response DeleteFriendRequest502JSONResponse) VisitDeleteFriendRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15004,6 +15037,20 @@ func (response AcceptFriendRequest404JSONResponse) VisitAcceptFriendRequestRespo
 	return err
 }
 
+type AcceptFriendRequest502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response AcceptFriendRequest502JSONResponse) VisitAcceptFriendRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveFriendRequestObject struct {
 	UserId openapi_types.UUID `json:"userId"`
 }
@@ -15058,6 +15105,20 @@ func (response RemoveFriend404JSONResponse) VisitRemoveFriendResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveFriend502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response RemoveFriend502JSONResponse) VisitRemoveFriendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }

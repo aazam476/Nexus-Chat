@@ -13,63 +13,114 @@ import (
 // SendRequest sends a friend request to the user called username. If that
 // user had already sent one to the caller, they become friends instead.
 // It returns the caller's new relationship with them and their ID.
+// The username may be another instance's user, as name@domain.
 func (service *Service) SendRequest(ctx context.Context, me uuid.UUID, username string) (string, uuid.UUID, error) {
-	other, err := service.recipient(ctx, me, username)
+	if !service.dependencies.Limiter.Allow(me.String()) {
+		return "", uuid.Nil, ErrRateLimited
+	}
+	other, err := service.recipient(ctx, username)
 	if err != nil {
 		return "", uuid.Nil, err
 	}
-	theyAsked, err := service.mayRequest(ctx, me, other)
-	if err != nil {
-		return "", uuid.Nil, err
+	relationship, err := service.requestTo(ctx, me, other)
+	return relationship, other, err
+}
+
+// requestTo sends other a friend request, or accepts theirs.
+func (service *Service) requestTo(ctx context.Context, me uuid.UUID, other uuid.UUID) (string, error) {
+	if me == other {
+		return "", ErrSelf
 	}
-	if theyAsked {
-		return RelationshipFriend, other, service.Accept(ctx, me, other)
+	outcome, err := service.mayRequest(ctx, me, other)
+	switch {
+	case err != nil:
+		return "", err
+	case outcome == theyAsked:
+		return RelationshipFriend, service.Accept(ctx, me, other)
+	case outcome == theirsAccepted:
+		return RelationshipFriend, service.befriend(ctx, me, other)
 	}
 	if err := service.dependencies.Store.InsertFriendRequest(ctx, store.InsertFriendRequestParams{
 		SenderID: me, RecipientID: other, CreatedAt: service.dependencies.Clock.Now(),
 	}); err != nil {
-		return "", uuid.Nil, err
+		return "", err
 	}
 	service.notify(ctx, change{me: me, mine: RelationshipOutgoing, other: other, theirs: RelationshipIncoming})
-	return RelationshipOutgoing, other, nil
+	return RelationshipOutgoing, nil
 }
 
-// recipient finds the user a request is for, within the sender's rate limit.
-func (service *Service) recipient(ctx context.Context, me uuid.UUID, username string) (uuid.UUID, error) {
-	if !service.dependencies.Limiter.Allow(me.String()) {
-		return uuid.Nil, ErrRateLimited
+// befriend records a friendship another instance made when it accepted
+// a request of its user's that had not reached this one.
+func (service *Service) befriend(ctx context.Context, me uuid.UUID, other uuid.UUID) error {
+	now := service.dependencies.Clock.Now()
+	if err := service.dependencies.Store.InsertFriendRequest(ctx, store.InsertFriendRequestParams{
+		SenderID: other, RecipientID: me, CreatedAt: now,
+	}); err != nil {
+		return err
 	}
+	if _, err := service.dependencies.Store.AcceptFriendRequest(ctx, store.AcceptFriendRequestParams{
+		Sender: other, Recipient: me, Now: now,
+	}); err != nil {
+		return err
+	}
+	service.notify(ctx, change{me: me, mine: RelationshipFriend, other: other, theirs: RelationshipFriend})
+	return nil
+}
+
+// recipient finds the user called username, here or, for name@domain, on
+// their own instance.
+func (service *Service) recipient(ctx context.Context, username string) (uuid.UUID, error) {
 	other, err := service.dependencies.Store.FindUserByUsername(ctx, username)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if name, domain, remote := remoteAddress(username); remote {
+			return service.dependencies.Peers.Find(ctx, domain, name)
+		}
 		return uuid.Nil, ErrUserNotFound
 	}
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if other == me {
-		return uuid.Nil, ErrSelf
-	}
-	return other, nil
+	return other, err
 }
 
-// mayRequest checks the caller may send other a request; true means other
-// already sent one to the caller, so accepting it is the answer.
-func (service *Service) mayRequest(ctx context.Context, me uuid.UUID, other uuid.UUID) (bool, error) {
+// What mayRequest found: a request may be sent, other already sent one
+// here, or other's instance found their request and accepted it.
+const (
+	mayAsk = iota
+	theyAsked
+	theirsAccepted
+)
+
+// mayRequest checks the caller may send other a request.
+func (service *Service) mayRequest(ctx context.Context, me uuid.UUID, other uuid.UUID) (int, error) {
 	current, err := service.relationship(ctx, me, other)
 	if err != nil {
-		return false, err
+		return mayAsk, err
 	}
 	switch {
 	case current.Friends:
-		return false, ErrAlreadyFriends
+		return mayAsk, ErrAlreadyFriends
 	case current.Outgoing:
-		return false, ErrAlreadyRequested
+		return mayAsk, ErrAlreadyRequested
 	case current.IBlocked || current.BlockedMe:
-		return false, ErrNotAllowed
+		return mayAsk, ErrNotAllowed
 	case current.Incoming:
-		return true, nil
+		return theyAsked, nil
 	}
-	return false, service.allowFriendRequest(ctx, me, other)
+	return service.askTheirs(ctx, me, other)
+}
+
+// askTheirs tells another instance's user's instance of the request, which
+// decides under their settings; for this instance's own users, their
+// settings are applied here.
+func (service *Service) askTheirs(ctx context.Context, me uuid.UUID, other uuid.UUID) (int, error) {
+	told, err := service.dependencies.Peers.Tell(ctx, me, other, ActionRequest)
+	switch {
+	case err != nil:
+		return mayAsk, err
+	case told.Remote && told.Relationship == RelationshipFriend:
+		return theirsAccepted, nil
+	case told.Remote:
+		return mayAsk, nil
+	}
+	return mayAsk, service.allowFriendRequest(ctx, me, other)
 }
 
 // allowFriendRequest applies the recipient's "who can send me friend requests" setting.
@@ -95,6 +146,12 @@ func (service *Service) allowFriendRequest(ctx context.Context, sender uuid.UUID
 
 // Accept accepts the friend request other sent to the caller.
 func (service *Service) Accept(ctx context.Context, me uuid.UUID, other uuid.UUID) error {
+	if err := service.expect(ctx, me, other, func(row store.RelationshipRow) bool { return row.Incoming }); err != nil {
+		return err
+	}
+	if err := service.tellFirst(ctx, me, other, ActionAccept); err != nil {
+		return err
+	}
 	accepted, err := service.dependencies.Store.AcceptFriendRequest(ctx, store.AcceptFriendRequestParams{
 		Sender: other, Recipient: me, Now: service.dependencies.Clock.Now(),
 	})
@@ -111,6 +168,12 @@ func (service *Service) Accept(ctx context.Context, me uuid.UUID, other uuid.UUI
 // DeleteRequest declines a request other sent to the caller, or cancels
 // one the caller sent to other.
 func (service *Service) DeleteRequest(ctx context.Context, me uuid.UUID, other uuid.UUID) error {
+	if err := service.expect(ctx, me, other, func(row store.RelationshipRow) bool { return row.Incoming || row.Outgoing }); err != nil {
+		return err
+	}
+	if err := service.tellFirst(ctx, me, other, ActionDelete); err != nil {
+		return err
+	}
 	declined, err := service.dependencies.Store.DeleteFriendRequest(ctx, store.DeleteFriendRequestParams{SenderID: other, RecipientID: me})
 	if err != nil {
 		return err
@@ -128,6 +191,12 @@ func (service *Service) DeleteRequest(ctx context.Context, me uuid.UUID, other u
 
 // RemoveFriend ends the caller's friendship with other.
 func (service *Service) RemoveFriend(ctx context.Context, me uuid.UUID, other uuid.UUID) error {
+	if err := service.expect(ctx, me, other, func(row store.RelationshipRow) bool { return row.Friends }); err != nil {
+		return err
+	}
+	if err := service.tellFirst(ctx, me, other, ActionRemove); err != nil {
+		return err
+	}
 	removed, err := service.dependencies.Store.DeleteFriendship(ctx, store.DeleteFriendshipParams{Me: me, Other: other})
 	if err != nil {
 		return err
@@ -136,6 +205,19 @@ func (service *Service) RemoveFriend(ctx context.Context, me uuid.UUID, other uu
 		return ErrNotFound
 	}
 	service.notify(ctx, change{me: me, mine: RelationshipNone, other: other, theirs: RelationshipNone})
+	return nil
+}
+
+// expect returns ErrNotFound unless the caller's relationship with other
+// is as holds says, so nothing is told to another instance in vain.
+func (service *Service) expect(ctx context.Context, me, other uuid.UUID, holds func(store.RelationshipRow) bool) error {
+	current, err := service.relationship(ctx, me, other)
+	if err != nil {
+		return err
+	}
+	if !holds(current) {
+		return ErrNotFound
+	}
 	return nil
 }
 

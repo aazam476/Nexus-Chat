@@ -79,6 +79,8 @@ func (handler *Handler) SendFriendRequest(ctx context.Context, request api.SendF
 		return api.SendFriendRequest409JSONResponse(apiresponse.Error("already_requested", err)), nil
 	case errors.Is(err, ErrNotAllowed):
 		return api.SendFriendRequest403JSONResponse(apiresponse.Error("friend_request_not_allowed", err)), nil
+	case errors.Is(err, ErrPeerUnreachable):
+		return api.SendFriendRequest502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
 	case err != nil:
 		return nil, err
 	}
@@ -94,6 +96,9 @@ func (handler *Handler) AcceptFriendRequest(ctx context.Context, request api.Acc
 	err = handler.service.Accept(ctx, me, request.UserId)
 	if errors.Is(err, ErrNotFound) {
 		return api.AcceptFriendRequest404JSONResponse(apiresponse.Error("not_found", err)), nil
+	}
+	if errors.Is(err, ErrPeerUnreachable) {
+		return api.AcceptFriendRequest502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -111,6 +116,9 @@ func (handler *Handler) DeleteFriendRequest(ctx context.Context, request api.Del
 	if errors.Is(err, ErrNotFound) {
 		return api.DeleteFriendRequest404JSONResponse(apiresponse.Error("not_found", err)), nil
 	}
+	if errors.Is(err, ErrPeerUnreachable) {
+		return api.DeleteFriendRequest502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -127,8 +135,16 @@ func (handler *Handler) RemoveFriend(ctx context.Context, request api.RemoveFrie
 	if errors.Is(err, ErrNotFound) {
 		return api.RemoveFriend404JSONResponse(apiresponse.Error("not_found", err)), nil
 	}
+	if errors.Is(err, ErrPeerUnreachable) {
+		return api.RemoveFriend502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 	return api.RemoveFriend204Response{}, nil
+}
+
+// unreachable is the answer when another user's instance did not answer.
+func unreachable(err error) api.PeerUnreachableJSONResponse {
+	return api.PeerUnreachableJSONResponse(apiresponse.Error("peer_unreachable", err))
 }

@@ -47,7 +47,10 @@ type Dependencies struct {
 	Remote      Remote
 	Recipients  Recipients
 	Events      Events
-	Logger      *slog.Logger
+	// Relationships applies other instances' users' friend requests,
+	// friendships and blocks towards this instance's users.
+	Relationships Relationships
+	Logger        *slog.Logger
 }
 
 // Handler serves the federation API.
@@ -69,6 +72,7 @@ func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}", handler.profile)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}/identity", handler.identity)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/key-packages:claim", handler.claim)
+	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/relationship", handler.relationship)
 	return handler
 }
 

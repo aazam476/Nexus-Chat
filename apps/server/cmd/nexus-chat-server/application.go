@@ -53,6 +53,7 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/servers"
 	"github.com/aazam476/nexus-chat/apps/server/internal/setup"
 	setupstore "github.com/aazam476/nexus-chat/apps/server/internal/setup/store"
+	"github.com/aazam476/nexus-chat/apps/server/internal/social"
 	"github.com/aazam476/nexus-chat/apps/server/internal/tlsconfig"
 	"github.com/aazam476/nexus-chat/apps/server/internal/voice"
 )
@@ -87,6 +88,8 @@ type application struct {
 	// push sends notifications in the background while the server runs.
 	push             *push.Service
 	*federationParts // how this instance talks to others
+	// social applies what other instances' users do towards this one's.
+	social *social.Service
 }
 
 // newApplication prepares everything the server needs before it accepts

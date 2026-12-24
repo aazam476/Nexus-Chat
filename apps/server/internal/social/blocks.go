@@ -19,6 +19,7 @@ func (service *Service) Block(ctx context.Context, me uuid.UUID, other uuid.UUID
 		return err
 	}
 	service.notify(ctx, change{me: me, mine: RelationshipBlocked, other: other, theirs: RelationshipNone})
+	service.tellAfter(ctx, me, other, ActionBlock)
 	return nil
 }
 
@@ -32,6 +33,7 @@ func (service *Service) Unblock(ctx context.Context, me uuid.UUID, other uuid.UU
 		return ErrNotFound
 	}
 	service.dependencies.Notifier.RelationshipChanged(ctx, me, other, RelationshipNone)
+	service.tellAfter(ctx, me, other, ActionUnblock)
 	return nil
 }
 

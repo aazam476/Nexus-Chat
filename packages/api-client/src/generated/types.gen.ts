@@ -4719,6 +4719,12 @@ export type SendFriendRequestErrors = {
      * Too many attempts; try again later (`rate_limited`).
      */
     429: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type SendFriendRequestError = SendFriendRequestErrors[keyof SendFriendRequestErrors];
@@ -4754,6 +4760,12 @@ export type AcceptFriendRequestErrors = {
      * This user sent you no request (`not_found`).
      */
     404: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type AcceptFriendRequestError = AcceptFriendRequestErrors[keyof AcceptFriendRequestErrors];
@@ -4789,6 +4801,12 @@ export type DeleteFriendRequestErrors = {
      * No request between you and this user (`not_found`).
      */
     404: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type DeleteFriendRequestError = DeleteFriendRequestErrors[keyof DeleteFriendRequestErrors];
@@ -4824,6 +4842,12 @@ export type RemoveFriendErrors = {
      * You are not friends with this user (`not_found`).
      */
     404: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type RemoveFriendError = RemoveFriendErrors[keyof RemoveFriendErrors];

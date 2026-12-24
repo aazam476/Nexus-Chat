@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/aazam476/nexus-chat/apps/server/internal/auth/session"
+	"github.com/aazam476/nexus-chat/apps/server/internal/federation"
 	"github.com/aazam476/nexus-chat/apps/server/internal/remoteusers"
 )
 
@@ -48,16 +49,8 @@ func (handler *Handler) act(writer http.ResponseWriter, request *http.Request) {
 		writeError(writer, http.StatusBadRequest, "bad_act", "An act request names a user, a method, an /api/v1 path and a device.")
 		return
 	}
-	account, err := handler.dependencies.Remote.Resolve(request.Context(), caller.Domain, caller.Actor)
-	switch {
-	case errors.Is(err, remoteusers.ErrNotFound):
-		writeError(writer, http.StatusNotFound, "user_not_found", "Your instance has no such user.")
-		return
-	case errors.Is(err, remoteusers.ErrHomeFailed):
-		writeError(writer, http.StatusBadGateway, "home_unreachable", "Your instance did not answer for the user.")
-		return
-	case err != nil:
-		handler.fail(writer, request, err)
+	account, ok := handler.remoteAccount(writer, request, caller)
+	if !ok {
 		return
 	}
 	ctx := session.WithFederated(request.Context(), session.Principal{UserID: account, SessionID: device})
@@ -72,6 +65,23 @@ func (handler *Handler) act(writer http.ResponseWriter, request *http.Request) {
 	}
 	inner.RemoteAddr = request.RemoteAddr
 	handler.api.ServeHTTP(writer, inner)
+}
+
+// remoteAccount finds the caller's user's account here, made from their
+// home's profile when new, answering itself when it cannot.
+func (handler *Handler) remoteAccount(writer http.ResponseWriter, request *http.Request, caller federation.Caller) (uuid.UUID, bool) {
+	account, err := handler.dependencies.Remote.Resolve(request.Context(), caller.Domain, caller.Actor)
+	switch {
+	case errors.Is(err, remoteusers.ErrNotFound):
+		writeError(writer, http.StatusNotFound, "user_not_found", "Your instance has no such user.")
+	case errors.Is(err, remoteusers.ErrHomeFailed):
+		writeError(writer, http.StatusBadGateway, "home_unreachable", "Your instance did not answer for the user.")
+	case err != nil:
+		handler.fail(writer, request, err)
+	default:
+		return account, true
+	}
+	return uuid.Nil, false
 }
 
 // apiPath reports whether path is an API path a federated request may

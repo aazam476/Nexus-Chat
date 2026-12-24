@@ -102,6 +102,8 @@ type Dependencies struct {
 	Servers  ServerMembership
 	Limiter  attemptLimiter
 	Clock    clock.Clock
+	// Peers reaches other instances' users; NoPeers when nil.
+	Peers Peers
 }
 
 // Service is the social graph.
@@ -111,6 +113,9 @@ type Service struct {
 
 // NewService returns a Service.
 func NewService(dependencies Dependencies) *Service {
+	if dependencies.Peers == nil {
+		dependencies.Peers = NoPeers{}
+	}
 	return &Service{dependencies: dependencies}
 }
 
