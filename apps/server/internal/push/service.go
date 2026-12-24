@@ -62,6 +62,10 @@ type Dependencies struct {
 	WebPush  webPusher
 	// PushKey is the public half of the key Relay signs with.
 	PushKey ed25519.PublicKey
+	// FederationKey is the public half of the instance's federation key,
+	// published in discovery for other instances; unset, discovery has no
+	// federation fields.
+	FederationKey ed25519.PublicKey
 	// AdminEmail identifies the instance to Web Push services when it has
 	// no domain yet (RFC 8292 §2.1).
 	AdminEmail string

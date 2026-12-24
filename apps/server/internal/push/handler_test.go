@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"testing"
 	"time"
@@ -226,4 +227,23 @@ func TestHandlersReportFailures(t *testing.T) {
 	} {
 		require.Error(t, call())
 	}
+}
+
+func TestDiscoveryPublishesTheFederationKey(t *testing.T) {
+	f := newFixture(t)
+	public, _, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	f.service.dependencies.FederationKey = public
+	handler := f.handler()
+
+	response, err := handler.GetInstanceDiscovery(t.Context(), api.GetInstanceDiscoveryRequestObject{})
+
+	require.NoError(t, err)
+	discovery := response.(api.GetInstanceDiscovery200JSONResponse) //nolint:forcetypeassert // the test fails on a panic too
+	assert.Equal(t, api.InstanceDiscoveryProtocolNexusChatFederation, *discovery.Protocol)
+	assert.Equal(t, []string{"1"}, *discovery.Versions)
+	assert.Equal(t, "https://home.example/federation/v1", *discovery.ApiBase)
+	assert.Equal(t, "https://home.example", *discovery.ClientBase)
+	assert.Equal(t, []api.FederationKey{{Keyid: KeyID(public), Alg: api.FederationKeyAlgEd25519, PublicKey: KeyID(public)}}, *discovery.Keys)
+	assert.Equal(t, "wss://home.example/livekit", discovery.Voice.LivekitUrl)
 }

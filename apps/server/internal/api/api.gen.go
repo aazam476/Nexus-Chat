@@ -73,6 +73,21 @@ func (e ConversationKind) Valid() bool {
 	}
 }
 
+// Defines values for FederationKeyAlg.
+const (
+	FederationKeyAlgEd25519 FederationKeyAlg = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the FederationKeyAlg enum.
+func (e FederationKeyAlg) Valid() bool {
+	switch e {
+	case FederationKeyAlgEd25519:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FederationPolicyMode.
 const (
 	FederationPolicyModeAllowlist FederationPolicyMode = "allowlist"
@@ -124,6 +139,21 @@ func (e HealthState) Valid() bool {
 	case HealthStateOk:
 		return true
 	case HealthStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceDiscoveryProtocol.
+const (
+	InstanceDiscoveryProtocolNexusChatFederation InstanceDiscoveryProtocol = "nexus-chat-federation"
+)
+
+// Valid indicates whether the value is a known member of the InstanceDiscoveryProtocol enum.
+func (e InstanceDiscoveryProtocol) Valid() bool {
+	switch e {
+	case InstanceDiscoveryProtocolNexusChatFederation:
 		return true
 	default:
 		return false
@@ -1101,6 +1131,19 @@ type Error struct {
 	Message string `json:"message"`
 }
 
+// FederationKey defines model for FederationKey.
+type FederationKey struct {
+	Alg FederationKeyAlg `json:"alg"`
+
+	// Keyid The key's ID in signatures; the public key itself, unpadded base64url.
+	Keyid     string     `json:"keyid"`
+	NotAfter  *time.Time `json:"not_after,omitempty"`
+	PublicKey string     `json:"public_key"`
+}
+
+// FederationKeyAlg defines model for FederationKey.Alg.
+type FederationKeyAlg string
+
 // FederationPolicy defines model for FederationPolicy.
 type FederationPolicy struct {
 	Allowed []string `json:"allowed"`
@@ -1112,6 +1155,11 @@ type FederationPolicy struct {
 
 // FederationPolicyMode Every instance but the blocked ones, only the allowed ones, or none.
 type FederationPolicyMode string
+
+// FederationVoice defines model for FederationVoice.
+type FederationVoice struct {
+	LivekitUrl string `json:"livekit_url"`
+}
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -1192,11 +1240,22 @@ type InstallTlsCertificateRequest struct {
 
 // InstanceDiscovery defines model for InstanceDiscovery.
 type InstanceDiscovery struct {
+	// ApiBase Where the federation API is, for example https://chat.example.com/federation/v1.
+	ApiBase    *string `json:"api_base,omitempty"`
+	ClientBase *string `json:"client_base,omitempty"`
+
 	// Domain The public domain, when one is set.
-	Domain   *string `json:"domain,omitempty"`
-	PushKey  string  `json:"push_key"`
-	VapidKey string  `json:"vapid_key"`
+	Domain   *string                    `json:"domain,omitempty"`
+	Keys     *[]FederationKey           `json:"keys,omitempty"`
+	Protocol *InstanceDiscoveryProtocol `json:"protocol,omitempty"`
+	PushKey  string                     `json:"push_key"`
+	VapidKey string                     `json:"vapid_key"`
+	Versions *[]string                  `json:"versions,omitempty"`
+	Voice    *FederationVoice           `json:"voice,omitempty"`
 }
+
+// InstanceDiscoveryProtocol defines model for InstanceDiscovery.Protocol.
+type InstanceDiscoveryProtocol string
 
 // InstanceInfo defines model for InstanceInfo.
 type InstanceInfo struct {
@@ -2667,7 +2726,7 @@ type SetVoiceStateJSONRequestBody = VoiceSelfState
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// GetInstanceDiscovery The instance's public keys
+	// GetInstanceDiscovery The instance's public keys and federation endpoints
 	// (GET /.well-known/nexus-chat)
 	GetInstanceDiscovery(w http.ResponseWriter, r *http.Request)
 	// GetFederationSettings Which instances this one federates with
@@ -21380,7 +21439,7 @@ func (response GetReadiness503JSONResponse) VisitGetReadinessResponse(w http.Res
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// GetInstanceDiscovery The instance's public keys
+	// GetInstanceDiscovery The instance's public keys and federation endpoints
 	// (GET /.well-known/nexus-chat)
 	GetInstanceDiscovery(ctx context.Context, request GetInstanceDiscoveryRequestObject) (GetInstanceDiscoveryResponseObject, error)
 	// GetFederationSettings Which instances this one federates with

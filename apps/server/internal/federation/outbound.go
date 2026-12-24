@@ -1,0 +1,97 @@
+package federation
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"github.com/aazam476/nexus-chat/libs/httpsignature"
+)
+
+// Request is one call to another instance's federation API.
+type Request struct {
+	Method string
+	// Path is under the peer's api_base, such as "/act".
+	Path string
+	// Actor is the local username the request acts for; empty for the instance.
+	Actor string
+	// Body is JSON, or nil.
+	Body []byte
+	// ID makes retries idempotent (Nexus-Request-Id); a new one when empty.
+	ID string
+}
+
+// Identity is what this instance signs with.
+type Identity struct {
+	// Domain is this instance's domain (Nexus-Origin).
+	Domain string
+	Key    ed25519.PrivateKey
+}
+
+// KeyID is how a federation key is named in signatures and discovery: the
+// public key itself, unpadded base64url.
+func KeyID(key ed25519.PublicKey) string {
+	return base64.RawURLEncoding.EncodeToString(key)
+}
+
+// Client sends signed requests to other instances.
+type Client struct {
+	identity  Identity
+	directory *Directory
+	http      *http.Client
+}
+
+// NewClient returns a client that signs as identity and finds peers in directory.
+func NewClient(identity Identity, directory *Directory, client *http.Client) *Client {
+	return &Client{identity: identity, directory: directory, http: client}
+}
+
+// Do sends request to domain and returns the peer's response, whose body the caller closes.
+func (client *Client) Do(ctx context.Context, domain string, request Request) (*http.Response, error) {
+	peer, err := client.directory.Lookup(ctx, domain)
+	if err != nil {
+		return nil, err
+	}
+	req, err := client.signed(ctx, peer, request)
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
+	}
+	return response, nil
+}
+
+// signed builds and signs the HTTP request.
+func (client *Client) signed(ctx context.Context, peer Peer, request Request) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, request.Method, peer.APIBase+request.Path, bytes.NewReader(request.Body))
+	if err != nil {
+		return nil, fmt.Errorf("federation: building the request: %w", err)
+	}
+	if request.Body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	id := request.ID
+	if id == "" {
+		id = uuid.Must(uuid.NewV7()).String()
+	}
+	actor := "-"
+	if request.Actor != "" {
+		actor = "@" + request.Actor + "@" + client.identity.Domain
+	}
+	req.Header.Set("Nexus-Origin", client.identity.Domain)
+	req.Header.Set("Nexus-Actor", actor)
+	req.Header.Set("Nexus-Request-Id", id)
+	public := client.identity.Key.Public().(ed25519.PublicKey) //nolint:forcetypeassert // an Ed25519 private key's public half is always this type
+	if err := httpsignature.Federation().Sign(req, client.identity.Key, KeyID(public), rand.Text()); err != nil {
+		return nil, err
+	}
+	return req, nil
+}

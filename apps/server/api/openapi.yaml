@@ -6014,12 +6014,14 @@ paths:
   /.well-known/nexus-chat:
     get:
       operationId: getInstanceDiscovery
-      summary: The instance's public keys
+      summary: The instance's public keys and federation endpoints
       description: |
-        Read by the push relay (and, from M10, other instances) to learn which
-        keys belong to this domain. The keys are unpadded base64url: push_key
-        is the Ed25519 key that signs requests to the push relay, vapid_key
-        the P-256 Web Push application server key (RFC 8292).
+        Read by the push relay and other instances to learn which keys belong
+        to this domain (docs/federation-protocol.md §3). The keys are unpadded
+        base64url: push_key is the Ed25519 key that signs requests to the push
+        relay, vapid_key the P-256 Web Push application server key (RFC 8292),
+        and keys the Ed25519 keys that sign federation requests. The federation
+        fields are present once the instance has a domain.
       tags: [instance]
       responses:
         "200":
@@ -6588,6 +6590,45 @@ components:
           type: string
         vapid_key:
           type: string
+        protocol:
+          type: string
+          enum: [nexus-chat-federation]
+        versions:
+          type: array
+          items:
+            type: string
+        api_base:
+          type: string
+          description: Where the federation API is, for example https://chat.example.com/federation/v1.
+        client_base:
+          type: string
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/FederationKey"
+        voice:
+          $ref: "#/components/schemas/FederationVoice"
+    FederationVoice:
+      type: object
+      required: [livekit_url]
+      properties:
+        livekit_url:
+          type: string
+    FederationKey:
+      type: object
+      required: [keyid, alg, public_key]
+      properties:
+        keyid:
+          type: string
+          description: The key's ID in signatures; the public key itself, unpadded base64url.
+        alg:
+          type: string
+          enum: [ed25519]
+        public_key:
+          type: string
+        not_after:
+          type: string
+          format: date-time
     PushMode:
       type: string
       description: |

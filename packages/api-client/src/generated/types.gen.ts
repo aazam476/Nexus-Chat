@@ -11,6 +11,29 @@ export type InstanceDiscovery = {
     domain?: string;
     push_key: string;
     vapid_key: string;
+    protocol?: 'nexus-chat-federation';
+    versions?: Array<string>;
+    /**
+     * Where the federation API is, for example https://chat.example.com/federation/v1.
+     */
+    api_base?: string;
+    client_base?: string;
+    keys?: Array<FederationKey>;
+    voice?: FederationVoice;
+};
+
+export type FederationVoice = {
+    livekit_url: string;
+};
+
+export type FederationKey = {
+    /**
+     * The key's ID in signatures; the public key itself, unpadded base64url.
+     */
+    keyid: string;
+    alg: 'ed25519';
+    public_key: string;
+    not_after?: string;
 };
 
 /**

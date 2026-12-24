@@ -46,8 +46,27 @@ func (handler *Handler) GetInstanceDiscovery(ctx context.Context, _ api.GetInsta
 	}
 	if domain != "" {
 		discovery.Domain = &domain
+		handler.addFederation((*api.InstanceDiscovery)(&discovery), domain)
 	}
 	return discovery, nil
+}
+
+// addFederation fills in the federation fields of an instance with a domain
+// (docs/federation-protocol.md §3).
+func (handler *Handler) addFederation(discovery *api.InstanceDiscovery, domain string) {
+	key := handler.service.dependencies.FederationKey
+	if len(key) == 0 {
+		return
+	}
+	base := "https://" + domain
+	protocol := api.InstanceDiscoveryProtocolNexusChatFederation
+	discovery.Protocol = &protocol
+	discovery.Versions = &[]string{"1"}
+	discovery.ApiBase = new(base + "/federation/v1")
+	discovery.ClientBase = &base
+	encoded := KeyID(key)
+	discovery.Keys = &[]api.FederationKey{{Keyid: encoded, Alg: api.FederationKeyAlgEd25519, PublicKey: encoded}}
+	discovery.Voice = &api.FederationVoice{LivekitUrl: "wss://" + domain + "/livekit"}
 }
 
 // GetPushConfig answers GET /api/v1/push/config.

@@ -2174,12 +2174,14 @@ export const joinServer = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * The instance's public keys
+ * The instance's public keys and federation endpoints
  *
- * Read by the push relay (and, from M10, other instances) to learn which
- * keys belong to this domain. The keys are unpadded base64url: push_key
- * is the Ed25519 key that signs requests to the push relay, vapid_key
- * the P-256 Web Push application server key (RFC 8292).
+ * Read by the push relay and other instances to learn which keys belong
+ * to this domain (docs/federation-protocol.md §3). The keys are unpadded
+ * base64url: push_key is the Ed25519 key that signs requests to the push
+ * relay, vapid_key the P-256 Web Push application server key (RFC 8292),
+ * and keys the Ed25519 keys that sign federation requests. The federation
+ * fields are present once the instance has a domain.
  *
  */
 export const getInstanceDiscovery = <ThrowOnError extends boolean = false>(options?: Options<GetInstanceDiscoveryData, ThrowOnError>): RequestResult<GetInstanceDiscoveryResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetInstanceDiscoveryResponses, unknown, ThrowOnError>({ url: '/.well-known/nexus-chat', ...options });
