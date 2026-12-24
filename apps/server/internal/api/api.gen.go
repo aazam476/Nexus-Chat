@@ -1477,6 +1477,11 @@ type ModerationSettings struct {
 	ReportsToAdmins bool `json:"reportsToAdmins"`
 }
 
+// MyInstances defines model for MyInstances.
+type MyInstances struct {
+	Domains []string `json:"domains"`
+}
+
 // NameSearchResults defines model for NameSearchResults.
 type NameSearchResults struct {
 	Channels []FoundChannel `json:"channels"`
@@ -3272,6 +3277,9 @@ type ServerInterface interface {
 	// SetAvatar Upload my profile picture
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(w http.ResponseWriter, r *http.Request, params SetAvatarParams)
+	// ListMyInstances Instances I use servers on
+	// (GET /api/v1/users/me/instances)
+	ListMyInstances(w http.ResponseWriter, r *http.Request)
 	// SetStatus Set my status
 	// (PUT /api/v1/users/me/status)
 	SetStatus(w http.ResponseWriter, r *http.Request)
@@ -7869,6 +7877,20 @@ func (siw *ServerInterfaceWrapper) SetAvatar(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyInstances operation middleware
+func (siw *ServerInterfaceWrapper) ListMyInstances(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyInstances(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetStatus operation middleware
 func (siw *ServerInterfaceWrapper) SetStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -8265,6 +8287,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.RemoveAvatar)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/me/avatar", wrapper.SetAvatar)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/users/me/status", wrapper.SetStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/instances", wrapper.ListMyInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/{userId}", wrapper.GetUserProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/key-packages", wrapper.GetKeyPackageStock)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/key-packages", wrapper.UploadKeyPackages)
@@ -20855,6 +20878,41 @@ func (response SetAvatar429JSONResponse) VisitSetAvatarResponse(w http.ResponseW
 	return err
 }
 
+type ListMyInstancesRequestObject struct {
+}
+
+type ListMyInstancesResponseObject interface {
+	VisitListMyInstancesResponse(w http.ResponseWriter) error
+}
+
+type ListMyInstances200JSONResponse MyInstances
+
+func (response ListMyInstances200JSONResponse) VisitListMyInstancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyInstances401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListMyInstances401JSONResponse) VisitListMyInstancesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetStatusRequestObject struct {
 	Body *SetStatusJSONRequestBody
 }
@@ -21985,6 +22043,9 @@ type StrictServerInterface interface {
 	// SetAvatar Upload my profile picture
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(ctx context.Context, request SetAvatarRequestObject) (SetAvatarResponseObject, error)
+	// ListMyInstances Instances I use servers on
+	// (GET /api/v1/users/me/instances)
+	ListMyInstances(ctx context.Context, request ListMyInstancesRequestObject) (ListMyInstancesResponseObject, error)
 	// SetStatus Set my status
 	// (PUT /api/v1/users/me/status)
 	SetStatus(ctx context.Context, request SetStatusRequestObject) (SetStatusResponseObject, error)
@@ -27164,6 +27225,30 @@ func (sh *strictHandler) SetAvatar(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetAvatarResponseObject); ok {
 		if err := validResponse.VisitSetAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyInstances operation middleware
+func (sh *strictHandler) ListMyInstances(w http.ResponseWriter, r *http.Request) {
+	var request ListMyInstancesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyInstances(ctx, request.(ListMyInstancesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyInstances")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyInstancesResponseObject); ok {
+		if err := validResponse.VisitListMyInstancesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

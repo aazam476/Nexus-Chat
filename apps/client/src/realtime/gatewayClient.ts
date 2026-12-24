@@ -24,6 +24,20 @@ export interface GatewayEvent {
   type: string;
   seq: number;
   data: unknown;
+  /** The other instance an event came from (a `federated_event`); undefined for this one's. */
+  domain?: string;
+}
+
+/** A `federated_event` as the event it carries, marked with its instance; others unchanged. */
+export function unwrapFederated(event: GatewayEvent): GatewayEvent {
+  if (event.type !== "federated_event") {
+    return event;
+  }
+  const inner = event.data as { domain?: unknown; type?: unknown; data?: unknown } | null;
+  if (typeof inner?.domain !== "string" || typeof inner.type !== "string") {
+    return { ...event, type: "federated_event_invalid" };
+  }
+  return { type: inner.type, seq: event.seq, data: inner.data, domain: inner.domain };
 }
 
 /** The parts of WebSocket the client uses, so tests can pass a fake. */

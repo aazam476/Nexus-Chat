@@ -2234,6 +2234,27 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/users/me/instances:
+    get:
+      operationId: listMyInstances
+      summary: Instances I use servers on
+      description: |
+        The other instances whose servers the user has used, through
+        `/federated/{domain}/api/v1/...` (docs/federation-protocol.md §5).
+        Devices list those instances' servers there too, and follow their
+        `federated_event` frames.
+      tags: [users]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The instances, by domain.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyInstances"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/users/{userId}:
     get:
       operationId: getUserProfile
@@ -6608,6 +6629,14 @@ components:
             $ref: "#/components/schemas/FederationKey"
         voice:
           $ref: "#/components/schemas/FederationVoice"
+    MyInstances:
+      type: object
+      required: [domains]
+      properties:
+        domains:
+          type: array
+          items:
+            type: string
     FederationVoice:
       type: object
       required: [livekit_url]

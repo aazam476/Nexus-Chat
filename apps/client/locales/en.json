@@ -494,6 +494,8 @@
     "invitedTo": "You are invited to {{name}}",
     "joinButton": "Join {{name}}",
     "loadingServer": "Loading the server…",
+    "onInstance": "On {{domain}}",
+    "instanceUnreachable": "That instance can’t be reached from here, or it does not federate with this one.",
     "gone": "You are not in this server any more.",
     "channels": "Channels",
     "noChannels": "No channels you can see yet.",

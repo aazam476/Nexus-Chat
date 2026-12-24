@@ -6,7 +6,7 @@
 import { createContext, use, useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { useConnection } from "../connection/ConnectionContext";
-import type { GatewayEvent, TypingPlace, VoiceSignal } from "./gatewayClient";
+import { unwrapFederated, type GatewayEvent, type TypingPlace, type VoiceSignal } from "./gatewayClient";
 import { useGateway } from "./useGateway";
 
 type Listener = (event: GatewayEvent) => void;
@@ -30,7 +30,8 @@ export interface GatewayProviderProps {
 export function GatewayProvider({ children }: GatewayProviderProps): ReactNode {
   const { sessionToken } = useConnection();
   const listenersRef = useRef(new Set<Listener>());
-  const presence = useGateway(sessionToken, (event) => {
+  const presence = useGateway(sessionToken, (frame) => {
+    const event = unwrapFederated(frame);
     for (const listener of listenersRef.current) {
       listener(event);
     }

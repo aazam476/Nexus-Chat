@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	accountsstore "github.com/aazam476/nexus-chat/apps/server/internal/accounts/store"
+	"github.com/aazam476/nexus-chat/apps/server/internal/api"
 	"github.com/aazam476/nexus-chat/apps/server/internal/auth/session"
 	sessionstore "github.com/aazam476/nexus-chat/apps/server/internal/auth/session/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/federation"
@@ -167,4 +168,27 @@ func TestTheProxyReportsInstancesItCannotReach(t *testing.T) {
 		assert.Equal(t, want.status, recorder.Code, err.Error())
 		assert.Contains(t, recorder.Body.String(), want.code)
 	}
+}
+
+type followed struct {
+	domains []string
+	err     error
+}
+
+func (f followed) UserInstances(context.Context, uuid.UUID) ([]string, error) {
+	return f.domains, f.err
+}
+
+func TestDevicesListTheInstancesTheirUserFollows(t *testing.T) {
+	signedIn := session.WithPrincipal(t.Context(), session.Principal{UserID: uuid.New()})
+	answer, err := NewInstancesHandler(followed{domains: []string{"other.example"}}).ListMyInstances(signedIn, api.ListMyInstancesRequestObject{})
+	require.NoError(t, err)
+	assert.Equal(t, api.ListMyInstances200JSONResponse{Domains: []string{"other.example"}}, answer)
+	answer, err = NewInstancesHandler(followed{}).ListMyInstances(signedIn, api.ListMyInstancesRequestObject{})
+	require.NoError(t, err)
+	assert.Equal(t, api.ListMyInstances200JSONResponse{Domains: []string{}}, answer, "an empty list, never null")
+	_, err = NewInstancesHandler(followed{err: errors.New("database down")}).ListMyInstances(signedIn, api.ListMyInstancesRequestObject{})
+	require.Error(t, err)
+	_, err = NewInstancesHandler(followed{}).ListMyInstances(t.Context(), api.ListMyInstancesRequestObject{})
+	require.Error(t, err)
 }

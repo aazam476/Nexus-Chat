@@ -25,7 +25,7 @@ func TestFederatedOperationsExist(t *testing.T) {
 		for _, operation := range item.Operations() {
 			operations[goName(operation.OperationID)] = true
 			if federatedOperations[goName(operation.OperationID)] {
-				assert.NotRegexp(t, `^/api/v1/(admin|auth|users/me|key-packages$|key-backup|conversations$|friends|blocks|privacy|setup|push)`, path, operation.OperationID)
+				assert.NotRegexp(t, `^/api/v1/(admin|auth|users/me/|key-packages$|key-backup|conversations$|friends|blocks|privacy|setup|push)`, path, operation.OperationID)
 			}
 		}
 	}

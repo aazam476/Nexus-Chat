@@ -26,8 +26,9 @@ var federatedOperations = map[string]bool{ //nolint:gochecknoglobals // constant
 	"UnfollowThread": true, "MarkChannelRead": true, "ListChannelReadStates": true,
 	"ListServerEmoji": true, "AddServerEmoji": true, "RemoveServerEmoji": true, "GetEmoji": true,
 	"UploadAttachment": true, "DownloadAttachment": true,
-	// Other members' public keys and profiles, to add them to MLS groups.
-	"GetUserProfile": true, "GetAvatar": true, "GetIdentity": true, "ClaimKeyPackages": true,
+	// Other members' public keys and profiles, to add them to MLS groups,
+	// and the remote account itself, so the device knows its ID there.
+	"GetCurrentUser": true, "GetUserProfile": true, "GetAvatar": true, "GetIdentity": true, "ClaimKeyPackages": true,
 	// Voice.
 	"JoinVoice": true, "RejoinVoice": true, "LeaveVoice": true, "SetVoiceState": true, "GetVoiceRoom": true,
 	"ListServerVoiceRooms": true, "ModerateVoiceMember": true,

@@ -44,6 +44,7 @@ import { sendPayload, startConversation } from "./engine/send";
 import { syncConversation, type DecryptedMessage } from "./engine/sync";
 import { acceptIdentityChange, credentialCheck } from "./engine/trust";
 import type { Payload } from "./payload";
+import { addressOf } from "../federation/address";
 
 /** Someone the messenger may meet in a conversation. */
 export interface Person {
@@ -88,10 +89,20 @@ export class Messenger {
     this.context = { ...context, check, userOfAddress };
   }
 
+  /**
+   * A messenger for servers on another instance: the same device, keys and
+   * database, with `api` reaching that instance and its `instanceKey`. It
+   * learns people afresh: their user IDs there are that instance's.
+   */
+  sibling(api: MessagingApi, domain: string, instanceKey: Uint8Array): Messenger {
+    const { database, device, backupKey } = this.context;
+    return new Messenger({ api, database, device, backupKey, instanceKey }, domain);
+  }
+
   /** Remembers people's addresses, so their devices can be checked. */
   learn(people: Person[]): void {
     for (const person of people) {
-      this.directory.set(`@${person.username}@${this.domain}`, person.id);
+      this.directory.set(addressOf(person.username, this.domain), person.id);
     }
   }
 

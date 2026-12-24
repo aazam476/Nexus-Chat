@@ -103,6 +103,21 @@ session, key upload, direct-message and admin operations answer
 `403 not_federated`. Outgoing requests obey the admin's federation policy
 too, so a blocked instance is never contacted.
 
+Devices find the instances their user has servers on at
+`GET /api/v1/users/me/instances` on the home instance, which lists the
+domains its relay has acted for. For each one, the app opens a relayed
+client, reads the instance (`GET /api/v1/instance`, for its domain and
+signing key) and the user's account there (`GET /api/v1/users/me`, as
+`name@home`), lists its servers beside the home instance's, and shows a
+server's screens with that client and account. Joining with an invite link
+of another instance (`https://other.example/invite/…`) adds that instance.
+Its `federated_event` frames are handled as the events they carry, marked
+with their domain. The device uses one identity and one set of key
+packages, published at home only. A messenger per instance keeps that
+instance's MLS groups, and keeps its history keys in the home key backup
+under the blob prefix `r.{domain}.`, so the instances' backups never
+overwrite each other.
+
 ## 6. Endpoints (v1)
 
 All under `api_base`, JSON bodies, idempotent by `Nexus-Request-Id`.

@@ -15,6 +15,7 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/config"
 	"github.com/aazam476/nexus-chat/apps/server/internal/conversations"
 	"github.com/aazam476/nexus-chat/apps/server/internal/delivery"
+	"github.com/aazam476/nexus-chat/apps/server/internal/federationapi"
 	"github.com/aazam476/nexus-chat/apps/server/internal/health"
 	"github.com/aazam476/nexus-chat/apps/server/internal/identities"
 	"github.com/aazam476/nexus-chat/apps/server/internal/instanceadmin"
@@ -57,6 +58,7 @@ type Features struct {
 	Setup         *setup.Handler
 	Social        *social.Handler
 	Voice         *voice.Handler
+	Instances     *federationapi.InstancesHandler
 }
 
 // Options configures NewHandler.
@@ -108,6 +110,7 @@ type (
 	setupHandler         = setup.Handler
 	socialHandler        = social.Handler
 	voiceHandler         = voice.Handler
+	instancesHandler     = federationapi.InstancesHandler
 )
 
 // handlers combines the feature handlers into one value that implements
@@ -136,6 +139,7 @@ type handlers struct {
 	*setupHandler
 	*socialHandler
 	*voiceHandler
+	*instancesHandler
 }
 
 // Compile-time check that every OpenAPI operation has an implementation.
@@ -155,6 +159,7 @@ func NewHandler(features Features, options Options) http.Handler {
 			socialHandler: features.Social, conversationsHandler: features.Conversations, deliveryHandler: features.Delivery,
 			attachmentsHandler: features.Attachments, linkPreviewHandler: features.LinkPreviews, reportsHandler: features.Reports,
 			instanceAdminHandler: features.InstanceAdmin, pushHandler: features.Push, voiceHandler: features.Voice,
+			instancesHandler: features.Instances,
 		},
 		[]api.StrictMiddlewareFunc{requireSession(options.Authenticator, options.Logger)},
 		api.StrictHTTPServerOptions{

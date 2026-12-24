@@ -22,6 +22,7 @@ import type { Audience } from "../messaging/engine/channels";
 import { messengerOf, useMessaging } from "../messaging/MessagingContext";
 import type { Messenger } from "../messaging/messenger";
 import { useGatewayEvents } from "../realtime/GatewayContext";
+import { useInstances } from "../federation/InstancesContext";
 import { audiencesOf } from "./audiences";
 
 /** One server as this user sees it, with its members and audiences. */
@@ -60,11 +61,53 @@ export function openAudiences(messenger: Messenger, server: LoadedServer): void 
   }
 }
 
-/** The servers the user is in, or undefined while they load. */
-export function useServers(): { servers: Server[] | undefined; reload: () => void } {
+/** A server in the user's list; `domain` names the instance it is on, if it is another one. */
+export type ListedServer = Server & { domain?: string };
+
+/** Where a list of servers comes from: an instance's client and messenger. */
+interface Source {
+  client: Client;
+  messenger: Messenger;
+  domain?: string;
+}
+
+/** Lists one instance's servers and opens their audiences; undefined when it cannot. */
+async function listFrom(source: Source): Promise<ListedServer[] | undefined> {
+  const result = await listServers({ client: source.client });
+  if (result.data === undefined) {
+    return undefined;
+  }
+  const domain = source.domain;
+  void (async () => {
+    for (const server of result.data) {
+      // Opening a group is harmless even if the screen has gone meanwhile.
+      const loaded = await loadServer(source.client, server.id);
+      if (loaded !== undefined) {
+        openAudiences(source.messenger, loaded);
+      }
+    }
+  })().catch(() => undefined);
+  return domain === undefined ? result.data : result.data.map((server) => ({ ...server, domain }));
+}
+
+/** Records which instance each listed server of another instance is on. */
+function noteAll(
+  lists: (ListedServer[] | undefined)[],
+  noteServers: (domain: string, ids: string[]) => void,
+): void {
+  for (const server of lists.flat()) {
+    if (server?.domain !== undefined) {
+      noteServers(server.domain, [server.id]);
+    }
+  }
+}
+
+/** The servers the user is in, on every instance, or undefined while the home instance's load. */
+export function useServers(): { servers: ListedServer[] | undefined; reload: () => void } {
   const { client } = useConnection();
   const messenger = messengerOf(useMessaging());
-  const [servers, setServers] = useState<Server[]>();
+  const { instances, noteServers } = useInstances();
+  const [servers, setServers] = useState<ListedServer[]>();
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => {
     setVersion((count) => count + 1);
@@ -79,23 +122,18 @@ export function useServers(): { servers: Server[] | undefined; reload: () => voi
       return;
     }
     let current = true;
-    void listServers({ client }).then(async (result) => {
-      if (!current || result.data === undefined) {
-        return;
-      }
-      setServers(result.data);
-      for (const server of result.data) {
-        // Opening a group is harmless even if the screen has gone meanwhile.
-        const loaded = await loadServer(client, server.id);
-        if (loaded !== undefined) {
-          openAudiences(messenger, loaded);
-        }
+    const sources: Source[] = [{ client, messenger }, ...instances];
+    void Promise.all(sources.map((source) => listFrom(source).catch(() => undefined))).then((lists) => {
+      const [home, ...others] = lists;
+      if (current && home !== undefined) {
+        noteAll(others, noteServers);
+        setServers([...home, ...others.flatMap((list) => list ?? [])]);
       }
     });
     return () => {
       current = false;
     };
-  }, [client, messenger, version]);
+  }, [client, messenger, instances, noteServers, version]);
   return { servers, reload };
 }
 

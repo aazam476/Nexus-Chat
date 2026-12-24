@@ -18,6 +18,8 @@ import (
 	conversationsstore "github.com/aazam476/nexus-chat/apps/server/internal/conversations/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/delivery"
 	deliverystore "github.com/aazam476/nexus-chat/apps/server/internal/delivery/store"
+	"github.com/aazam476/nexus-chat/apps/server/internal/federationapi"
+	eventsstore "github.com/aazam476/nexus-chat/apps/server/internal/federationevents/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/httpserver"
 	"github.com/aazam476/nexus-chat/apps/server/internal/identities"
 	identitiesstore "github.com/aazam476/nexus-chat/apps/server/internal/identities/store"
@@ -74,6 +76,7 @@ func (app *application) newKeyBackupHandler() *keybackup.Handler {
 func (app *application) addEncryptionFeatures(features *httpserver.Features) {
 	features.KeyPackages = keypackages.NewHandler(app.keyPackages)
 	features.Identities = identities.NewHandler(app.identities)
+	features.Instances = federationapi.NewInstancesHandler(eventsstore.New(app.pool))
 	features.KeyBackup = app.newKeyBackupHandler()
 }
 

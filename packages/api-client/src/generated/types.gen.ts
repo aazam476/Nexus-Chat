@@ -22,6 +22,10 @@ export type InstanceDiscovery = {
     voice?: FederationVoice;
 };
 
+export type MyInstances = {
+    domains: Array<string>;
+};
+
 export type FederationVoice = {
     livekit_url: string;
 };
@@ -4200,6 +4204,31 @@ export type SetStatusResponses = {
 };
 
 export type SetStatusResponse = SetStatusResponses[keyof SetStatusResponses];
+
+export type ListMyInstancesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/me/instances';
+};
+
+export type ListMyInstancesErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type ListMyInstancesError = ListMyInstancesErrors[keyof ListMyInstancesErrors];
+
+export type ListMyInstancesResponses = {
+    /**
+     * The instances, by domain.
+     */
+    200: MyInstances;
+};
+
+export type ListMyInstancesResponse = ListMyInstancesResponses[keyof ListMyInstancesResponses];
 
 export type GetUserProfileData = {
     body?: never;

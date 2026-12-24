@@ -12,6 +12,7 @@ import type { Messenger } from "./messenger";
 import { useMessagingState, type Messaging, type MessagingEnvironment } from "./useMessagingState";
 import { useConversations } from "./useConversations";
 import { useIndexSync } from "../search/useIndexSync";
+import { InstancesProvider } from "../federation/InstancesContext";
 
 /** Messaging; tests provide a value directly. */
 export const MessagingContext = createContext<Messaging | undefined>(undefined);
@@ -40,7 +41,13 @@ export function MessagingProvider({ environment = platform, children }: Messagin
   const messenger = messengerOf(messaging);
   useGatewayEvents((event) => {
     const conversationId = conversationOf(event.data);
-    if (event.type === "mls_messages" && messenger !== undefined && conversationId !== undefined) {
+    // Another instance's groups are its messenger's (InstancesProvider).
+    if (
+      event.type === "mls_messages" &&
+      event.domain === undefined &&
+      messenger !== undefined &&
+      conversationId !== undefined
+    ) {
       // A conversation this device is not in yet has nothing to apply.
       messenger.sync(conversationId).catch(() => undefined);
     }
@@ -48,7 +55,9 @@ export function MessagingProvider({ environment = platform, children }: Messagin
   return (
     <MessagingContext value={messaging}>
       <IndexKeeper />
-      {children}
+      <InstancesProvider messenger={messenger} createApi={environment.createApi}>
+        {children}
+      </InstancesProvider>
     </MessagingContext>
   );
 }

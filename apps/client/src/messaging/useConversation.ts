@@ -6,6 +6,7 @@ import { getConversation, type Conversation, type UserSummary } from "@nexus-cha
 import { useEffect, useMemo, useState } from "react";
 
 import { useConnection } from "../connection/ConnectionContext";
+import { addressOf } from "../federation/address";
 import { hostOf } from "../instance/address";
 import { useGatewayEvents } from "../realtime/GatewayContext";
 import { isolate } from "../i18n/bidi";
@@ -34,14 +35,14 @@ export function usePeople(members: UserSummary[]): ConversationPeople {
   const { user, instance, address } = useConnection();
   const domain = instance?.info.domain ?? hostOf(address ?? "http://localhost");
   const names = useMemo(
-    () => new Map(members.map((member) => [`@${member.username}@${domain}`, member.displayName])),
+    () => new Map(members.map((member) => [addressOf(member.username, domain), member.displayName])),
     [members, domain],
   );
   return {
     members,
-    self: `@${user?.username ?? ""}@${domain}`,
+    self: addressOf(user?.username ?? "", domain),
     nameOf: (sender) => isolate(names.get(sender) ?? sender),
-    userIdOf: (sender) => members.find((member) => `@${member.username}@${domain}` === sender)?.id,
+    userIdOf: (sender) => members.find((member) => addressOf(member.username, domain) === sender)?.id,
     nameOfId: (userId) => {
       const member = members.find((candidate) => candidate.id === userId);
       return member === undefined ? undefined : isolate(member.displayName);
