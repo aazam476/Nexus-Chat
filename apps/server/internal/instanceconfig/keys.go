@@ -29,4 +29,6 @@ const (
 	KeyFederation = "federation.policy"
 	// KeyPushMode is "official", "self_hosted" or "off" (JSON string).
 	KeyPushMode = "push.mode"
+	// KeyVoice is the voice transport mode and P2P cap (JSON VoicePolicy).
+	KeyVoice = "voice.policy"
 )

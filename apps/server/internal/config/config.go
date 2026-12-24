@@ -56,6 +56,11 @@ type Config struct {
 	// PushRelayURL is the push relay the store apps' notifications go
 	// through (docs/push-notifications.md); empty until one is configured.
 	PushRelayURL string
+	// LiveKitURL is LiveKit's signalling server, which /livekit forwards to.
+	LiveKitURL *url.URL
+	// TURNAddress is coturn's host:port, probed to decide whether P2P calls
+	// can be offered.
+	TURNAddress string
 }
 
 // Getenv looks up an environment variable. os.Getenv satisfies it; tests
@@ -95,6 +100,7 @@ func Load(getenv Getenv) (Config, error) {
 	collect(err)
 	config.PushRelayURL, err = parsePushRelayURL(getenv("PUSH_RELAY_URL"))
 	collect(err)
+	collect(readMediaAddresses(getenv, &config))
 	collect(ValidateDomain(config.Domain))
 
 	if len(problems) > 0 {

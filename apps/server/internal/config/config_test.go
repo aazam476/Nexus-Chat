@@ -52,9 +52,13 @@ func TestLoadReadsEveryOptionalVariable(t *testing.T) {
 		"POSTGRES_PASSWORD":    "p@ss word",
 		"GROUP_DM_MAX_MEMBERS": "40",
 		"PUSH_RELAY_URL":       "https://push.example.com/",
+		"LIVEKIT_URL":          "https://media.internal:7880",
+		"TURN_ADDRESS":         "turn.internal:3479",
 	}))
 
 	require.NoError(t, err)
+	assert.Equal(t, "https://media.internal:7880", config.LiveKitURL.String())
+	assert.Equal(t, "turn.internal:3479", config.TURNAddress)
 	assert.Equal(t, "https://push.example.com", config.PushRelayURL)
 	assert.Equal(t, 40, config.GroupDMMaxMembers)
 	assert.Equal(t, "chat.example.com", config.Domain)
