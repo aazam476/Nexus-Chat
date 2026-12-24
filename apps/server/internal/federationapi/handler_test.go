@@ -83,7 +83,7 @@ func newFixture() *fixture {
 		Identities:  identityDirectory{ada: {MasterPublicKey: []byte{1}, SelfSigningPublicKey: []byte{2}, SelfSigningSignature: []byte{3}}},
 		KeyPackages: f.packages,
 		Logger:      slog.New(slog.DiscardHandler),
-	})
+	}, http.NotFoundHandler())
 	return f
 }
 

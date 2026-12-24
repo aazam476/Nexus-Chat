@@ -90,6 +90,19 @@ Requests that act for a user carry `Nexus-Actor: @alice@home.com`. The
 hosting instance trusts the home instance to vouch for its own users only:
 `Nexus-Actor`'s domain must equal `Nexus-Origin`.
 
+A device reaches a server hosted elsewhere through its own instance, at
+`/federated/{domain}/api/v1/...` with its usual session token (ADR 0019).
+The home instance relays the request as `POST /act` with
+`Nexus-Actor` set to the device's user. The inner request is in the signed
+query: `method`, `path` (`/api/v1/...`, with its own query), `device` (the
+device's ID on the home instance) and `content_type`. The body is the inner
+request's body. The hosting instance serves it through its own API as the
+user's remote account and answers with the inner response as it is. Only
+the operations of a member in a hosted server are open there; account,
+session, key upload, direct-message and admin operations answer
+`403 not_federated`. Outgoing requests obey the admin's federation policy
+too, so a blocked instance is never contacted.
+
 ## 6. Endpoints (v1)
 
 All under `api_base`, JSON bodies, idempotent by `Nexus-Request-Id`.

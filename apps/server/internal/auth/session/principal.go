@@ -58,3 +58,19 @@ func BearerToken(header string) (string, bool) {
 	}
 	return strings.TrimSpace(token), true
 }
+
+type federatedKey struct{}
+
+// WithFederated returns a context for a request another instance makes for
+// one of its users (POST /federation/v1/act). The API serves such a request
+// as principal, a remote account, and only on the operations open to
+// federation. Only the act endpoint sets it; no client request can.
+func WithFederated(ctx context.Context, principal Principal) context.Context {
+	return context.WithValue(ctx, federatedKey{}, principal)
+}
+
+// FederatedFrom returns the remote account a federated request acts as.
+func FederatedFrom(ctx context.Context) (Principal, bool) {
+	principal, ok := ctx.Value(federatedKey{}).(Principal)
+	return principal, ok
+}

@@ -43,7 +43,10 @@ func (app *application) newFederation(configuration config.Config) (*federationP
 	system := clock.System{}
 	settings := instanceconfig.NewService(instanceconfigstore.New(app.pool), system, configuration.Domain)
 	directory := federation.NewDirectory(httpClient, system)
-	client := federation.NewClient(federation.Identity{Domain: settings.Domain, Key: app.secrets.FederationKey}, directory, httpClient)
+	client := federation.NewClient(federation.ClientOptions{
+		Identity:  federation.Identity{Domain: settings.Domain, Key: app.secrets.FederationKey},
+		Directory: directory, HTTP: httpClient, Policies: settings,
+	})
 	return &federationParts{
 		client:   client,
 		verifier: federation.NewVerifier(directory, settings, system),
@@ -71,10 +74,16 @@ func federationHTTPClient(caFile string) (*http.Client, error) {
 	return &http.Client{Transport: transport, Timeout: federationTimeout}, nil
 }
 
-// federationAPI serves /federation/v1 for other instances.
-func (app *application) federationAPI() http.Handler {
+// federationAPI serves /federation/v1 for other instances, their act
+// requests through this instance's own API.
+func (app *application) federationAPI(api http.Handler) http.Handler {
 	return federationapi.NewHandler(federationapi.Dependencies{
-		Verifier: app.verifier, Users: accountsstore.New(app.pool),
-		Identities: app.identities, KeyPackages: app.keyPackages, Logger: app.logger,
-	})
+		Verifier: app.verifier, Users: accountsstore.New(app.pool), Identities: app.identities,
+		KeyPackages: app.keyPackages, Remote: app.remote, Logger: app.logger,
+	}, api)
+}
+
+// federatedProxy relays devices' requests to servers on other instances.
+func (app *application) federatedProxy() http.Handler {
+	return federationapi.NewProxy(app.sessions, accountsstore.New(app.pool), app.client, app.logger)
 }

@@ -74,8 +74,13 @@ type Options struct {
 	// LiveKit forwards /livekit/... to LiveKit's signalling server; nil
 	// leaves the path to the web app.
 	LiveKit http.Handler
-	// Federation serves /federation/v1 to other instances; nil serves nothing there.
-	Federation http.Handler
+	// Federation builds the handler of /federation/v1, for other
+	// instances, from this API, which serves their act requests; nil
+	// serves nothing there.
+	Federation func(api http.Handler) http.Handler
+	// FederatedProxy relays devices' requests at /federated/{domain}/ to
+	// other instances; nil serves nothing there.
+	FederatedProxy http.Handler
 }
 
 // Every feature's handler type is called Handler, and two embedded fields
@@ -169,14 +174,26 @@ func NewHandler(features Features, options Options) http.Handler {
 		// client's "GET /".
 		mux.Handle("GET "+voice.LiveKitPath+"/", options.LiveKit)
 	}
-	if options.Federation != nil {
-		// With methods, like /livekit, so the patterns do not clash with "GET /".
-		mux.Handle("GET /federation/v1/", options.Federation)
-		mux.Handle("POST /federation/v1/", options.Federation)
-	}
 	routes := api.HandlerFromMux(strict, mux)
+	mountFederation(mux, routes, options)
 	withMiddleware := clientip.Middleware(options.TrustedProxies, securityHeaders(allowCrossOrigin(limitRequestBodies(routes))))
 	return recoverPanics(logRequests(withMiddleware, options.Logger), options.Logger)
+}
+
+// mountFederation adds the federation API and the relay to other instances.
+// Their patterns name methods, like /livekit, so they do not clash with the
+// web client's "GET /".
+func mountFederation(mux *http.ServeMux, routes http.Handler, options Options) {
+	if options.Federation != nil {
+		federationAPI := options.Federation(routes)
+		mux.Handle("GET /federation/v1/", federationAPI)
+		mux.Handle("POST /federation/v1/", federationAPI)
+	}
+	if options.FederatedProxy != nil {
+		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+			mux.Handle(method+" /federated/", options.FederatedProxy)
+		}
+	}
 }
 
 // errorResponder writes the JSON error bodies the OpenAPI contract

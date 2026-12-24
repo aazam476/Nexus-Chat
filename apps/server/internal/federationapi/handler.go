@@ -44,6 +44,7 @@ type Dependencies struct {
 	Users       Users
 	Identities  Identities
 	KeyPackages KeyPackages
+	Remote      Remote
 	Logger      *slog.Logger
 }
 
@@ -51,13 +52,17 @@ type Dependencies struct {
 type Handler struct {
 	dependencies Dependencies
 	mux          *http.ServeMux
+	// api is this instance's own API, which act requests are served by.
+	api http.Handler
 }
 
 type callerKey struct{}
 
-// NewHandler returns the federation API's handler.
-func NewHandler(dependencies Dependencies) *Handler {
-	handler := &Handler{dependencies: dependencies, mux: http.NewServeMux()}
+// NewHandler returns the federation API's handler, which serves act
+// requests through api, this instance's own API.
+func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
+	handler := &Handler{dependencies: dependencies, mux: http.NewServeMux(), api: api}
+	handler.mux.HandleFunc("POST "+Prefix+"/act", handler.act)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}", handler.profile)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}/identity", handler.identity)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/key-packages:claim", handler.claim)

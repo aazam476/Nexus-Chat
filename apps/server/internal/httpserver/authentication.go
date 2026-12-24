@@ -52,10 +52,7 @@ type Authenticator interface {
 // Principal in the context for handlers.
 func requireSession(authenticator Authenticator, logger *slog.Logger) api.StrictMiddlewareFunc {
 	return func(next api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
-		if publicOperations[operationID] {
-			return next
-		}
-		return func(ctx context.Context, writer http.ResponseWriter, request *http.Request, body any) (any, error) {
+		authenticated := func(ctx context.Context, writer http.ResponseWriter, request *http.Request, body any) (any, error) {
 			token, ok := session.BearerToken(request.Header.Get("Authorization"))
 			if !ok {
 				writeUnauthorized(writer)
@@ -71,6 +68,19 @@ func requireSession(authenticator Authenticator, logger *slog.Logger) api.Strict
 			}
 			ctx = session.WithPrincipal(ctx, session.Principal{UserID: found.UserID, SessionID: found.ID, AuthenticatedAt: found.AuthenticatedAt})
 			return next(ctx, writer, request, body)
+		}
+		return func(ctx context.Context, writer http.ResponseWriter, request *http.Request, body any) (any, error) {
+			if remote, federated := session.FederatedFrom(ctx); federated {
+				if !federatedOperations[operationID] {
+					writeError(writer, http.StatusForbidden, api.Error{Code: "not_federated", Message: "Do this on your own instance."})
+					return nil, nil
+				}
+				return next(session.WithPrincipal(ctx, remote), writer, request, body)
+			}
+			if publicOperations[operationID] {
+				return next(ctx, writer, request, body)
+			}
+			return authenticated(ctx, writer, request, body)
 		}
 	}
 }

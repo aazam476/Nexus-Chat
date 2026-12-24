@@ -44,16 +44,28 @@ func KeyID(key ed25519.PublicKey) string {
 	return base64.RawURLEncoding.EncodeToString(key)
 }
 
+// ClientOptions configure a Client.
+type ClientOptions struct {
+	// Identity is what requests are signed as.
+	Identity Identity
+	// Directory finds the peers requests go to.
+	Directory *Directory
+	HTTP      *http.Client
+	// Policies is the admin's federation policy, which outgoing requests obey too.
+	Policies Policies
+}
+
 // Client sends signed requests to other instances.
 type Client struct {
 	identity  Identity
 	directory *Directory
 	http      *http.Client
+	policies  Policies
 }
 
-// NewClient returns a client that signs as identity and finds peers in directory.
-func NewClient(identity Identity, directory *Directory, client *http.Client) *Client {
-	return &Client{identity: identity, directory: directory, http: client}
+// NewClient returns a client.
+func NewClient(options ClientOptions) *Client {
+	return &Client{identity: options.Identity, directory: options.Directory, http: options.HTTP, policies: options.Policies}
 }
 
 // Do sends request to domain and returns the peer's response, whose body the caller closes.
@@ -64,6 +76,13 @@ func (client *Client) Do(ctx context.Context, domain string, request Request) (*
 	}
 	if origin == "" {
 		return nil, ErrNoDomain
+	}
+	policy, err := client.policies.Federation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed(policy, domain) || domain == origin || !domainPattern.MatchString(domain) {
+		return nil, ErrDenied
 	}
 	peer, err := client.directory.Lookup(ctx, domain)
 	if err != nil {

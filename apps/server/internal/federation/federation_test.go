@@ -46,6 +46,7 @@ type world struct {
 	other     *httptest.Server
 	clock     *fixedClock
 	policy    *policies
+	sending   *policies // home.example's own policy
 	verifier  *Verifier
 	client    *Client
 	received  []Caller
@@ -58,6 +59,7 @@ func newWorld(t *testing.T) *world {
 	_, key, err := ed25519.GenerateKey(nil)
 	require.NoError(t, err)
 	w := &world{t: t, homeKey: key, clock: &fixedClock{now: time.Now()}, policy: &policies{policy: instanceconfig.FederationPolicy{Mode: instanceconfig.FederationOpen}}}
+	w.sending = &policies{policy: instanceconfig.FederationPolicy{Mode: instanceconfig.FederationOpen}}
 	w.published = []ed25519.PublicKey{key.Public().(ed25519.PublicKey)} //nolint:forcetypeassert // always this type
 	w.discovery = httptest.NewTLSServer(http.HandlerFunc(w.serveDiscovery))
 	t.Cleanup(w.discovery.Close)
@@ -66,7 +68,7 @@ func newWorld(t *testing.T) *world {
 	w.directory = NewDirectory(w.discovery.Client(), w.clock)
 	w.directory.discoveryURL = func(domain string) string { return w.discovery.URL + "/" + domain }
 	w.verifier = NewVerifier(w.directory, w.policy, w.clock)
-	w.client = NewClient(Identity{Domain: fixedDomain("home.example"), Key: key}, w.directory, w.other.Client())
+	w.client = NewClient(ClientOptions{Identity: Identity{Domain: fixedDomain("home.example"), Key: key}, Directory: w.directory, HTTP: w.other.Client(), Policies: w.sending})
 	return w
 }
 
@@ -259,4 +261,23 @@ func TestAnInstanceWithoutADomainDoesNotFederate(t *testing.T) {
 		_ = response.Body.Close()
 	}
 	require.Error(t, err)
+}
+
+func TestOutgoingRequestsObeyThePolicyToo(t *testing.T) {
+	w := newWorld(t)
+	for _, domain := range []string{"home.example", "not a domain", "blocked.example"} {
+		w.sending.policy = instanceconfig.FederationPolicy{Mode: instanceconfig.FederationOpen, Blocked: []string{"blocked.example"}}
+		response, err := w.client.Do(t.Context(), domain, Request{Method: http.MethodGet, Path: "/users/ada"})
+		if response != nil {
+			_ = response.Body.Close()
+		}
+		require.ErrorIs(t, err, ErrDenied, domain)
+	}
+	w.sending.policy = instanceconfig.FederationPolicy{Mode: instanceconfig.FederationClosed}
+	response, err := w.client.Do(t.Context(), "other.example", Request{Method: http.MethodGet, Path: "/users/ada"})
+	if response != nil {
+		_ = response.Body.Close()
+	}
+	require.ErrorIs(t, err, ErrDenied)
+	assert.Zero(t, w.fetches.Load(), "nothing is fetched for a denied instance")
 }
