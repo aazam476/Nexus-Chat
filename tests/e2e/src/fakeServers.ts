@@ -105,6 +105,35 @@ function members(dataset: Dataset): unknown[] {
   ];
 }
 
+/** The first voice channel's ID, whose call everyone but the user is in. */
+export const voiceChannelId = id("b", 0);
+
+/** The call in the first voice channel, with every contact in it in a different state. */
+function voiceRoom(dataset: Dataset): unknown {
+  const states = [
+    { selfMute: true },
+    { video: true, screen: true },
+    { serverMute: true, serverDeaf: true },
+    {},
+  ];
+  return {
+    room: `channel:${voiceChannelId}`,
+    serverId,
+    transport: "sfu",
+    participants: dataset.messaging.contacts.map((contact, index) => ({
+      userId: contact.id,
+      selfMute: false,
+      selfDeaf: false,
+      serverMute: false,
+      serverDeaf: false,
+      video: false,
+      screen: false,
+      joinedAt: createdAt,
+      ...states[index % states.length],
+    })),
+  };
+}
+
 /** The server's custom emoji, by name. */
 function emoji(dataset: Dataset): unknown[] {
   return dataset.servers.emoji.map((name, index) => {
@@ -143,6 +172,11 @@ export function answerServers(dataset: Dataset, method: string, path: string): A
       return [200, []];
     case `GET /api/v1/servers/${serverId}/emoji`:
       return [200, emoji(dataset)];
+    case `GET /api/v1/servers/${serverId}/voice`:
+      return [200, { rooms: [voiceRoom(dataset)] }];
+    case `GET /api/v1/voice/rooms/channel%3A${voiceChannelId}`:
+    case `GET /api/v1/voice/rooms/channel:${voiceChannelId}`:
+      return [200, voiceRoom(dataset)];
   }
   return undefined;
 }

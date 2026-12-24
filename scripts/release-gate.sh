@@ -64,7 +64,8 @@ if [ "$mode" != "plain" ]; then
 fi
 
 step "docker compose up -d"
-docker compose "${compose_files[@]}" up -d --wait --wait-timeout 180 || fail "containers did not become healthy"
+# With coturn too, so the call test starts directly and then moves to LiveKit.
+docker compose "${compose_files[@]}" --profile p2p up -d --wait --wait-timeout 180 || fail "containers did not become healthy"
 
 if [ "$mode" = "caddy" ]; then
   step "Trust Caddy's test CA"
@@ -125,7 +126,7 @@ step "LiveKit is running"
 docker compose "${compose_files[@]}" ps --status running --services | grep -qx livekit || fail "livekit is not running"
 
 step "Clean up"
-docker compose "${compose_files[@]}" down -v
+docker compose "${compose_files[@]}" --profile p2p down -v
 elapsed=$(( $(date +%s) - start_time ))
 echo "Release gate ($mode) passed in ${elapsed}s"
 [ "$elapsed" -lt 600 ] || fail "took longer than the 10-minute limit"

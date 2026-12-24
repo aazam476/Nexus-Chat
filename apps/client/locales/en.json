@@ -291,6 +291,21 @@
         "blocked": "The push relay's operator blocked this instance: {{reason}}",
         "failing": "The push relay could not be reached or refused the registration: {{reason}}"
       }
+    },
+    "voice": {
+      "title": "Calls",
+      "intro": "Small calls go directly between people's devices. Larger ones go through the instance's LiveKit server. Calls are end-to-end encrypted either way.",
+      "how": "How calls connect",
+      "mode": {
+        "auto": "Directly for small calls, through the server for larger ones",
+        "sfu": "Always through the server",
+        "p2p": "Always directly (calls over the limit are refused)"
+      },
+      "cap_one": "Directly up to {{count}} person",
+      "cap_other": "Directly up to {{count}} people",
+      "fewer": "Fewer",
+      "more": "More",
+      "turnDown": "The TURN server (coturn) isn't answering, so every call goes through LiveKit for now. Check that coturn is running."
     }
   },
   "recovery": {
@@ -485,7 +500,6 @@
     "uncategorized": "Other channels",
     "textChannel": "#{{name}}",
     "voiceChannel": "{{name}} (voice)",
-    "voiceSoon": "Voice channels open with calls, which come later.",
     "invite": "Invite people",
     "settings": "Server settings",
     "leave": "Leave server",
@@ -668,7 +682,10 @@
       "pink": "Pink",
       "gray": "Gray"
     },
-    "import": "Import from Slack, Mattermost or Matrix"
+    "import": "Import from Slack, Mattermost or Matrix",
+    "voiceEmpty": "No one is in the call.",
+    "voiceInCall_one": "{{count}} person in the call",
+    "voiceInCall_other": "{{count}} people in the call"
   },
   "permissions": {
     "ADMINISTRATOR": "Administrator: every permission, in every channel",
@@ -984,6 +1001,86 @@
       "slack": "· from Slack, imported by {{name}}",
       "mattermost": "· from Mattermost, imported by {{name}}",
       "matrix": "· from Matrix, imported by {{name}}"
+    }
+  },
+  "voice": {
+    "call": "Call",
+    "callHere": "Call",
+    "nobodyHere": "No one is in the call yet.",
+    "inCall_one": "In the call: {{names}}",
+    "inCall_other": "In the call ({{count}}): {{names}}",
+    "start": "Start the call",
+    "join": "Join the call",
+    "unsupported": "Calls work in the browser and the desktop app for now.",
+    "preparing": "This device is still setting up the channel's encryption. You can join once it's ready.",
+    "inOtherCall": "You're in another call. Joining this one leaves it.",
+    "someone": "Someone",
+    "you": "{{name}} (you)",
+    "speaking": "Speaking",
+    "muted": "Muted",
+    "deafened": "Deafened",
+    "serverMuted": "Muted by a moderator",
+    "serverDeafened": "Deafened by a moderator",
+    "cameraOn": "Camera on",
+    "sharing": "Sharing their screen",
+    "cameraOf": "{{name}}'s camera",
+    "screenOf": "{{name}}'s screen",
+    "quieter": "Quieter",
+    "louder": "Louder",
+    "quieterFor": "Quieter: {{name}}",
+    "louderFor": "Louder: {{name}}",
+    "volume": "Volume {{percent}}%",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "deafen": "Deafen",
+    "undeafen": "Undeafen",
+    "startCamera": "Turn on camera",
+    "stopCamera": "Turn off camera",
+    "share": "Share screen",
+    "stopSharing": "Stop sharing",
+    "pushToTalkOn": "Push to talk",
+    "pushToTalkOnHint": "Push to talk: hold the ` key to speak",
+    "pushToTalkOff": "Stop push to talk",
+    "leave": "Leave the call",
+    "chooseDevices": "Choose microphone and camera",
+    "devices": "Microphone and camera",
+    "noDevices": "This device has no microphone or camera the call can use.",
+    "unnamed": {
+      "microphone": "Microphone {{number}}",
+      "camera": "Camera {{number}}"
+    },
+    "use": {
+      "microphone": "Use microphone: {{name}}",
+      "camera": "Use camera: {{name}}"
+    },
+    "serverMute": "Mute for everyone",
+    "serverMuteFor": "Mute for everyone: {{name}}",
+    "allowSpeaking": "Let them speak",
+    "allowSpeakingFor": "Let them speak: {{name}}",
+    "serverDeafen": "Deafen for everyone",
+    "serverDeafenFor": "Deafen for everyone: {{name}}",
+    "allowHearing": "Let them hear",
+    "allowHearingFor": "Let them hear: {{name}}",
+    "move": "Move",
+    "moveFor": "Move: {{name}}",
+    "moveTo": "Move to {{channel}}",
+    "moderationFailed": "That didn't work. You may no longer have the permission.",
+    "status": {
+      "connecting": "Connecting",
+      "connected": "Connected",
+      "reconnecting": "Reconnecting",
+      "failed": "Not connected"
+    },
+    "direct": "directly between you",
+    "viaServer": "through the server",
+    "encrypted": "end-to-end encrypted",
+    "problem": {
+      "call_full": "This call is full.",
+      "missing_permission": "You don't have permission to do that here.",
+      "device_denied": "The browser didn't allow the microphone or camera. Allow it in the browser's site settings.",
+      "no_call_key": "This device can't read this conversation yet, so it can't join its call. Try again in a moment.",
+      "not_found": "This call is gone.",
+      "other": "Something went wrong with the call. Try again."
     }
   }
 }

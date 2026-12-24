@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "e2e": "playwright test --project web --project desktop",
+    "e2e": "playwright test --project web --project desktop --project voice",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "visual": "playwright test --project visual"

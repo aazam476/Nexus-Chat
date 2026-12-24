@@ -2,8 +2,8 @@
  * The release gate's smoke test (spec §7.4) in a real browser: setup
  * wizard → admin → second user, with several people and devices at once.
  * Two people then message each other, end-to-end encrypted, and a server's
- * channel carries messages to someone who joins it by invite; voice join
- * comes with milestone M9.
+ * channel carries messages to someone who joins it by invite. Calls are
+ * in voice.spec.ts.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 

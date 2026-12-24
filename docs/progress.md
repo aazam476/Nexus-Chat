@@ -484,7 +484,7 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   channels across restarts, and reloads a server when the gateway says it
   changed. The release gate's browser test makes a server, posts in it,
   and has someone join by invite and read that earlier message from the
-  history bundle. Voice channels are listed but open with calls (M9).
+  history bundle. Voice channels show who is in their call and open it (M9).
 - Managing a server in the app: its icon (processed and served like group
   icons), name, description and "compress photos by default"; deleting it;
   adding, renaming, moving and deleting channels and categories; each
@@ -618,10 +618,27 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   coturn every call uses LiveKit), LiveKit tokens whose publish rights
   follow permissions and server mutes, coturn credentials, server mute,
   deafen and move, P2P signalling and voice events over the gateway,
-  LiveKit's signalling at `/livekit`, and the admin's voice mode. The app
-  side (calls, video and screen share in the client) comes next.
+  LiveKit's signalling at `/livekit`, and the admin's voice mode.
+- Calls in the app (M9): voice channels and DM and group DM calls, with
+  voice, camera and screen share (with its audio). Media is end-to-end
+  encrypted with a key exported from the conversation's or channel's MLS
+  group (e2ee-design §9), through LiveKit's frame-encryption worker on
+  both transports; voice channels now have an MLS group like text
+  channels. The call moves between a P2P mesh and LiveKit without
+  dropping, rekeys when someone leaves, and follows moves. Each tile says
+  in words who is speaking, muted, deafened, on camera or sharing; the
+  user can set each person's volume, use push to talk (hold the backquote
+  key), pick the microphone and camera, and moderators can server-mute,
+  deafen and move people. The Admin panel sets the voice mode and the
+  direct-call limit, and warns when coturn is down.
 
 ## Known issues
+
+- Calls work in the browser and the desktop app. The phone apps list who is
+  in a call but cannot join yet: that needs WebRTC's native module and its
+  frame encryption on iOS and Android.
+- The LiveKit room itself (`apps/client/src/voice/liveKitRoom.ts`) is only
+  covered by the browser tests, not by unit tests.
 
 - Threads open full screen on every device. On wide screens the spec puts
   them in a side panel next to the channel; that comes with the desktop

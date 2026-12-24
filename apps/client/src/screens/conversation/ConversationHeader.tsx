@@ -8,6 +8,7 @@ import { useConnection } from "../../connection/ConnectionContext";
 import { conversationName } from "../../messaging/conversationName";
 import type { Messenger } from "../../messaging/messenger";
 import type { OpenConversation } from "../../messaging/useConversation";
+import { ConversationCall } from "./ConversationCall";
 import { IdentityWarning } from "./IdentityWarning";
 import { NotificationsLink } from "../notifications/NotificationsLink";
 import { SearchHereLink } from "../search/SearchHereLink";
@@ -18,7 +19,7 @@ export interface ConversationHeaderProps {
   messenger: Messenger | undefined;
 }
 
-/** The way back, the conversation's name, searching in it, and any identity warning. */
+/** The way back, the conversation's name, searching in it, its call, and any identity warning. */
 export function ConversationHeader({ open, messenger }: ConversationHeaderProps): ReactNode {
   const { t } = useTranslation();
   const { user } = useConnection();
@@ -48,6 +49,9 @@ export function ConversationHeader({ open, messenger }: ConversationHeaderProps)
       {conversation === undefined ? null : <SearchHereLink id={conversation.id} />}
       {conversation === undefined ? null : (
         <NotificationsLink kind="conversation" scopeId={conversation.id} />
+      )}
+      {conversation === undefined || user === undefined ? null : (
+        <ConversationCall conversation={conversation} selfId={user.id} />
       )}
       {messenger === undefined || conversation === undefined ? null : (
         <IdentityWarning messenger={messenger} members={conversation.members} />

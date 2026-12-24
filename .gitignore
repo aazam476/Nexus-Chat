@@ -34,3 +34,4 @@ apps/client/ios/
 maestro-report.xml
 packages/crypto/vectors/
 maestro-debug/
+apps/client/public/livekit-e2ee-worker.js

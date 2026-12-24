@@ -16,6 +16,7 @@ import { MessagingContext } from "../messaging/MessagingContext";
 import type { Messaging, MessagingStatus } from "../messaging/useMessagingState";
 import { GatewayProvider } from "../realtime/GatewayContext";
 import { createMemoryStorage } from "../storage/storage";
+import { VoiceContext, VoiceProvider, type Voice } from "../voice/VoiceContext";
 import { fakeServer, type FakeServer } from "./fakeServer";
 
 /** A secure, open instance named Example. */
@@ -73,12 +74,19 @@ export function fakeMessaging(
   };
 }
 
-/** Renders `ui` inside the app's providers with `connection` and `messaging`. */
+/** Renders `ui` inside the app's providers with `connection`, `messaging` and, if given, `voice`. */
 export async function renderWithApp(
   ui: ReactElement,
   connection: Connection = fakeConnection(fakeServer()),
   messaging: Messaging = fakeMessaging(),
+  voice?: Voice,
 ): Promise<Connection> {
+  const withVoice =
+    voice === undefined ? (
+      <VoiceProvider>{ui}</VoiceProvider>
+    ) : (
+      <VoiceContext value={voice}>{ui}</VoiceContext>
+    );
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -90,7 +98,7 @@ export async function renderWithApp(
         <I18nextProvider i18n={createI18n()}>
           <ConnectionContext value={connection}>
             <GatewayProvider>
-              <MessagingContext value={messaging}>{ui}</MessagingContext>
+              <MessagingContext value={messaging}>{withVoice}</MessagingContext>
             </GatewayProvider>
           </ConnectionContext>
         </I18nextProvider>

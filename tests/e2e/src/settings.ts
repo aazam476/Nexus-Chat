@@ -32,7 +32,8 @@ export const settings = {
 
 /** Chromium command-line switches for the settings above. */
 export function browserArguments(): string[] {
-  const switches: string[] = [];
+  // A fake camera and microphone, allowed without asking, for the call test.
+  const switches: string[] = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
   if (settings.hostRules !== undefined) {
     switches.push(`--host-resolver-rules=${settings.hostRules}`);
   }
@@ -82,5 +83,18 @@ export const accounts = {
     displayName: "Sami Guest",
     email: "sami@example.com",
     password: "sami server password",
+  },
+  // Two people who call each other.
+  pia: {
+    username: "pia",
+    displayName: "Pia Caller",
+    email: "pia@example.com",
+    password: "pia calling password",
+  },
+  kai: {
+    username: "kai",
+    displayName: "Kai Answerer",
+    email: "kai@example.com",
+    password: "kai calling password",
   },
 };

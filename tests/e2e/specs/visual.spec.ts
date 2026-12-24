@@ -13,7 +13,7 @@ import { env } from "node:process";
 import { expectAccessible } from "../src/accessibility.js";
 import { fakeInstance, type FakeInstanceOptions } from "../src/fakeInstance.js";
 import { dmId } from "../src/fakeMessaging.js";
-import { serverId } from "../src/fakeServers.js";
+import { serverId, voiceChannelId } from "../src/fakeServers.js";
 import { matrixRooms } from "../src/imports.js";
 import { expectSoundLayout } from "../src/layout.js";
 import { sendMessage, shown, writeDownRecoveryPhrase } from "../src/messaging.js";
@@ -123,6 +123,14 @@ const serverScreens = (
     { name: "servers", open: openServers },
     { name: "import", open: openImport },
     { name: "server", open: openServer },
+    {
+      name: "voice-channel",
+      open: async (page, dataset) => {
+        await openServer(page, dataset);
+        await shown(page, `channel-${voiceChannelId}`).click();
+        await expect(shown(page, "call-lobby")).toBeVisible();
+      },
+    },
     {
       name: "notifications",
       open: async (page, dataset) => {
@@ -272,6 +280,7 @@ const screens: Screen[] = [
       await expect(page.getByTestId("stats-users")).toBeVisible();
       await expect(page.getByTestId("federation-save")).toBeVisible();
       await expect(page.getByText(/blocked this instance/)).toBeVisible();
+      await expect(page.getByTestId("voice-turn-down")).toBeVisible();
     },
   },
   ...adminScreens,

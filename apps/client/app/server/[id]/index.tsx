@@ -9,6 +9,7 @@ import { ChannelList } from "../../../src/screens/servers/ChannelList";
 import { ServerActions } from "../../../src/screens/servers/ServerActions";
 import { useChannelReads } from "../../../src/servers/useChannelReads";
 import { useServer } from "../../../src/servers/useServers";
+import { useServerVoiceRooms } from "../../../src/voice/useVoiceRoom";
 
 /** A server: its description, its channels, and what the user may do there. */
 export default function ServerScreen(): ReactNode {
@@ -16,6 +17,7 @@ export default function ServerScreen(): ReactNode {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { server } = useServer(id);
   const reads = useChannelReads(id);
+  const calls = useServerVoiceRooms(id);
   return (
     <Screen>
       <HttpsWarning />
@@ -34,7 +36,9 @@ export default function ServerScreen(): ReactNode {
           <Text tone="muted">{isolate(server.details.server.description)}</Text>
         ) : null}
       </Stack>
-      {server ? <ChannelList serverId={id} channels={server.details.channels} reads={reads.states} /> : null}
+      {server ? (
+        <ChannelList serverId={id} channels={server.details.channels} reads={reads.states} calls={calls} />
+      ) : null}
       {server ? <ServerActions details={server.details} /> : null}
     </Screen>
   );

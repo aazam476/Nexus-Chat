@@ -16,6 +16,10 @@ What they cover today:
   second device of one of them restores from the phrase and reads the
   conversation's history;
 - a status change on one device reaches the user's other devices live;
+- two people call each other in their DM: one turns the camera on and the
+  other plays the decrypted picture, first directly (coturn) and then,
+  after the admin sends every call through the server, over LiveKit
+  without leaving the call (`specs/voice.spec.ts`);
 - the session survives a reload and ends at logout; failed logins are
   explained;
 - the desktop app picks an instance, logs in, has no Node.js in the page,
@@ -35,7 +39,7 @@ NEXUS_E2E_BASE_URL=http://localhost:8080 NEXUS_E2E_SETUP_TOKEN=<token from the l
   pnpm --filter @nexus-chat/e2e e2e
 ```
 
-`e2e` runs the release gate's projects (`web`, `desktop`); `visual` is separate (below).
+`e2e` runs the release gate's projects (`web`, `desktop`, `voice`); `visual` is separate (below).
 
 | Variable                 | Meaning                                                                   |
 | ------------------------ | ------------------------------------------------------------------------- |

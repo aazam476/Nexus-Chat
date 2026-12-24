@@ -11,6 +11,7 @@ import { AdminLinks } from "../src/screens/admin/AdminLinks";
 import { FederationSection } from "../src/screens/admin/FederationSection";
 import { RegistrationSection, ReportsSettingSection } from "../src/screens/admin/PolicySections";
 import { PushSection } from "../src/screens/admin/PushSection";
+import { VoiceSection } from "../src/screens/admin/VoiceSection";
 import { StatsSection } from "../src/screens/admin/StatsSection";
 import { UploadSection } from "../src/screens/admin/UploadSection";
 
@@ -52,6 +53,7 @@ export default function Admin(): ReactNode {
       <ReportsSettingSection />
       <FederationSection />
       <PushSection />
+      <VoiceSection />
       <CertificateSection />
       <SmtpSection />
       <UploadSection />

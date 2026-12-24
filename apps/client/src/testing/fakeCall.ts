@@ -6,6 +6,7 @@ import type { VoiceSignal } from "../realtime/gatewayClient";
 import { VoiceError } from "../voice/api";
 import type { CallDependencies } from "../voice/callState";
 import type { LocalMedia, MediaTransport, TransportEvents } from "../voice/media";
+import type { CallPlatform } from "../voice/platform";
 import type { CallPlace } from "../voice/room";
 import { FakeTrack } from "./fakeWebRtc";
 
@@ -194,6 +195,20 @@ function fakeTransports(world: CallWorld): CallDependencies["transports"] {
     mesh: (_session, events, send) => made(new FakeTransport("p2p", events, send)),
     sfu: (_session, events) => made(new FakeTransport("sfu", events)),
   };
+}
+
+/** A platform whose devices and transports are the fakes, recording into `world`. */
+export function fakePlatform(world: CallWorld): CallPlatform {
+  return {
+    devices: fakeDevices(world),
+    listDevices: () => Promise.resolve([]),
+    transports: () => fakeTransports(world),
+  };
+}
+
+/** A fresh world for a fake platform, with Ada alone in the call. */
+export function platformWorld(selfId = "ada"): CallWorld {
+  return newWorld(selfId);
 }
 
 /** The controller's dependencies, with everything it did recorded. */

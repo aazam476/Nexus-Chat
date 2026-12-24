@@ -44,6 +44,8 @@ function adminAnswers(dataset: Dataset): Record<string, [number, unknown]> {
         relay: { state: "blocked", url: "https://push.example", reason: dataset.push.blockReason },
       },
     ],
+    // coturn down, so the Admin panel shows its warning.
+    "GET /api/v1/admin/voice": [200, { mode: "auto", p2pCap: 6, turnHealthy: false }],
     "GET /api/v1/notifications/preferences": [200, { dnd: false, showPreview: true }],
     // Muted until a day after the checks' fixed time.
     "GET /api/v1/notifications/scopes": [
