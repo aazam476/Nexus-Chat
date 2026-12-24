@@ -37,7 +37,8 @@ const nothing: Instances = {
   noteServers: () => undefined,
 };
 
-const InstancesContext = createContext<Instances>(nothing);
+/** The instances; tests provide a value directly. */
+export const InstancesContext = createContext<Instances>(nothing);
 
 /** The ID of the conversation or audience an event is about, if any. */
 function conversationOf(data: unknown): string | undefined {

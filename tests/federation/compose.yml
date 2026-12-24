@@ -1,0 +1,92 @@
+# Two instances that federate (docs/federation-protocol.md §11): home.test
+# and other.test, each with its own database, a certificate from a test CA
+# (made by run.sh) and that CA trusted for federation (FEDERATION_CA_FILE).
+# Each listens on 443 inside the network, under its domain, as a real
+# instance would; run.sh publishes them on 127.0.0.2 and 127.0.0.3 for the
+# browser.
+x-instance: &instance
+  image: ${NEXUS_IMAGE:?Set NEXUS_IMAGE to the server image to test}
+  depends_on:
+    postgres:
+      condition: service_healthy
+  sysctls:
+    # Lets the unprivileged server listen on 443, like a real instance.
+    net.ipv4.ip_unprivileged_port_start: "0"
+  healthcheck:
+    test: ["CMD", "/nexus-chat-server", "healthcheck"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+    start_period: 10s
+
+services:
+  postgres:
+    image: postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
+    environment:
+      POSTGRES_USER: nexuschat
+      POSTGRES_PASSWORD: federation-test
+    volumes:
+      - ./databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nexuschat"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  home:
+    <<: *instance
+    environment: &environment
+      ADMIN_EMAIL: admin@home.test
+      DOMAIN: home.test
+      DATABASE_URL: postgres://nexuschat:federation-test@postgres:5432/home?sslmode=disable
+      HTTP_PORT: "80"
+      HTTPS_PORT: "443"
+      FEDERATION_CA_FILE: /ca/ca.pem
+    volumes:
+      - ./work/ca.pem:/ca/ca.pem:ro
+      - home-data:/data
+    ports:
+      - "127.0.0.2:443:443"
+    networks:
+      default:
+        aliases: [home.test]
+
+  other:
+    <<: *instance
+    environment:
+      <<: *environment
+      ADMIN_EMAIL: admin@other.test
+      DOMAIN: other.test
+      DATABASE_URL: postgres://nexuschat:federation-test@postgres:5432/other?sslmode=disable
+      LIVEKIT_URL: http://other-livekit:7880
+    volumes:
+      - ./work/ca.pem:/ca/ca.pem:ro
+      - other-data:/data
+    ports:
+      - "127.0.0.3:443:443"
+    networks:
+      default:
+        aliases: [other.test]
+
+  # other.test's LiveKit, for the call in a server there. run.sh starts it
+  # once other.test has written its configuration, with media on a fixed
+  # address that the browser on this machine reaches.
+  other-livekit:
+    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    profiles: [media]
+    command: ["--config", "/etc/livekit/livekit.yaml"]
+    volumes:
+      - ./work/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    networks:
+      default:
+        ipv4_address: 172.29.86.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.86.0/24
+
+volumes:
+  home-data:
+  other-data:

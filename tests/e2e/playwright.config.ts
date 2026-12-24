@@ -28,6 +28,8 @@ export default defineConfig({
     { name: "web", testMatch: "web.spec.ts" },
     { name: "desktop", testMatch: "desktop.spec.ts", dependencies: ["web"] },
     { name: "voice", testMatch: "voice.spec.ts", dependencies: ["web"] },
+    // Two instances that federate, from tests/federation/run.sh.
+    { name: "federation", testMatch: "federation.spec.ts" },
     // Every screen with demo and worst-case data against a fake instance
     // (src/fakeInstance.ts), so it needs only the web build.
     {

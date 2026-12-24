@@ -70,19 +70,9 @@ func NewClient(options ClientOptions) *Client {
 
 // Do sends request to domain and returns the peer's response, whose body the caller closes.
 func (client *Client) Do(ctx context.Context, domain string, request Request) (*http.Response, error) {
-	origin, err := client.identity.Domain(ctx)
+	origin, err := client.reachable(ctx, domain)
 	if err != nil {
 		return nil, err
-	}
-	if origin == "" {
-		return nil, ErrNoDomain
-	}
-	policy, err := client.policies.Federation(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !allowed(policy, domain) || domain == origin || !domainPattern.MatchString(domain) {
-		return nil, ErrDenied
 	}
 	peer, err := client.directory.Lookup(ctx, domain)
 	if err != nil {
@@ -97,6 +87,39 @@ func (client *Client) Do(ctx context.Context, domain string, request Request) (*
 		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	return response, nil
+}
+
+// Check reports why this instance may not talk to domain, or nil when it may.
+func (client *Client) Check(ctx context.Context, domain string) error {
+	_, err := client.reachable(ctx, domain)
+	return err
+}
+
+// Transport is how requests reach other instances, trusting what they do.
+func (client *Client) Transport() http.RoundTripper {
+	if client.http.Transport == nil {
+		return http.DefaultTransport
+	}
+	return client.http.Transport
+}
+
+// reachable returns this instance's domain if it may talk to domain.
+func (client *Client) reachable(ctx context.Context, domain string) (string, error) {
+	origin, err := client.identity.Domain(ctx)
+	if err != nil {
+		return "", err
+	}
+	if origin == "" {
+		return "", ErrNoDomain
+	}
+	policy, err := client.policies.Federation(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !allowed(policy, domain) || domain == origin || !domainPattern.MatchString(domain) {
+		return "", ErrDenied
+	}
+	return origin, nil
 }
 
 // signed builds and signs the HTTP request.

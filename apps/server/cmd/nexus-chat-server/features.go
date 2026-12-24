@@ -83,7 +83,13 @@ func (app *application) addEncryptionFeatures(features *httpserver.Features) {
 // allFeatures builds every feature. The later ones need the realtime hub,
 // which buildRealtimeAndProfiles creates.
 func (app *application) allFeatures(ctx context.Context, configuration config.Config) (httpserver.Features, error) {
-	var err error
+	// The Admin panel installs certificates, so the manager exists before
+	// the features are built.
+	roots, err := federationRoots(configuration.FederationCAFile)
+	if err != nil {
+		return httpserver.Features{}, err
+	}
+	app.certificates = app.newCertificateManager(configuration, roots)
 	if app.federationParts, err = app.newFederation(configuration); err != nil {
 		return httpserver.Features{}, err
 	}

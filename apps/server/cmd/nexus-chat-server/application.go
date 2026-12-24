@@ -112,9 +112,6 @@ func newApplication(ctx context.Context, configuration config.Config, logger *sl
 		return nil, err
 	}
 
-	// The Admin panel installs certificates, so the manager exists before
-	// the features are built.
-	app.certificates = app.newCertificateManager(configuration)
 	features, err := app.allFeatures(ctx, configuration)
 	if err != nil {
 		app.close()
@@ -134,22 +131,6 @@ func newApplication(ctx context.Context, configuration config.Config, logger *sl
 		logger.ErrorContext(ctx, "HTTPS is off: the installed certificate cannot be used", slog.Any("error", err))
 	}
 	return app, nil
-}
-
-// newCertificateManager watches DATA_DIR/tls for the HTTPS certificate.
-func (app *application) newCertificateManager(configuration config.Config) *tlsconfig.Manager {
-	settings := setupstore.New(app.pool)
-	return tlsconfig.NewManager(tlsconfig.ManagerOptions{
-		Directory: filepath.Join(configuration.DataDirectory, "tls"),
-		Domain: func(ctx context.Context) (string, error) {
-			if configuration.Domain != "" {
-				return configuration.Domain, nil
-			}
-			return settings.StoredString(ctx, instanceconfig.KeyInstanceDomain)
-		},
-		Clock:  clock.System{},
-		Logger: app.logger,
-	})
 }
 
 // buildFeatures creates every feature's service and handler.

@@ -13,8 +13,11 @@ import type { Messaging } from "../messaging/useMessagingState";
 import { useInstances } from "./InstancesContext";
 import type { RemoteInstance } from "./remoteInstance";
 
-/** The other instance the screens inside are about; undefined for the home instance. */
-const ScopeContext = createContext<RemoteInstance | undefined>(undefined);
+/**
+ * The other instance the screens inside are about; undefined for the home
+ * instance. Tests provide a value directly.
+ */
+export const ScopeContext = createContext<RemoteInstance | undefined>(undefined);
 
 /** The connection as seen from another instance's server. */
 export function scopedConnection(home: Connection, instance: RemoteInstance): Connection {

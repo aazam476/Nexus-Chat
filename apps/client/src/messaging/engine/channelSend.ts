@@ -24,8 +24,10 @@ import type { DecryptedMessage } from "./sync";
 const maximumPages = 50;
 
 /** Makes this device a member of the audience's group. */
-export async function joinAudience(context: EngineContext, audience: Audience): Promise<void> {
-  await startConversation(context, audience.audienceId, [], audienceHooks(context, audience));
+export async function joinAudience(context: EngineContext, audience: Audience): Promise<ReadonlySet<string>> {
+  const hooks = audienceHooks(context, audience);
+  await startConversation(context, audience.audienceId, [], hooks);
+  return hooks.channelsWithNewKeys;
 }
 
 /** A channel message on its way out. */
@@ -119,7 +121,10 @@ export async function sendToChannel(
     if (outcome.reason === "refused") {
       break;
     }
-    await syncAudience(context, audience);
+    const { newHistory } = await syncAudience(context, audience);
+    for (const channelId of newHistory) {
+      await readChannelHistory(context, audience, channelId);
+    }
   }
   throw new ConversationError("the message could not be sent; try again");
 }

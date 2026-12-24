@@ -19,6 +19,8 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/.stryker-tmp/**",
       "**/reports/**",
+      // Written by the web build (apps/client/scripts/e2ee-worker.mjs).
+      "apps/client/public/livekit-e2ee-worker.js",
     ],
   },
   eslint.configs.recommended,

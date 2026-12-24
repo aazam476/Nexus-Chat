@@ -11,6 +11,13 @@ export const settings = {
   baseUrl: env.NEXUS_E2E_BASE_URL ?? "http://localhost:8080",
   /** The setup token from the server's logs; the instance must be fresh. */
   setupToken: env.NEXUS_E2E_SETUP_TOKEN ?? "",
+  /** The two instances of the federation suite (tests/federation/run.sh) and their setup tokens. */
+  federation: {
+    homeUrl: env.NEXUS_E2E_HOME_URL ?? "https://home.test",
+    otherUrl: env.NEXUS_E2E_OTHER_URL ?? "https://other.test",
+    homeToken: env.NEXUS_E2E_HOME_TOKEN ?? "",
+    otherToken: env.NEXUS_E2E_OTHER_TOKEN ?? "",
+  },
   /** A Chromium to use instead of Playwright's own, if set. */
   chromiumPath: env.NEXUS_E2E_CHROMIUM,
   /** Chromium host resolver rules, so a test domain reaches this machine. */

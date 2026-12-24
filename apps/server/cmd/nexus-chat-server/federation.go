@@ -62,21 +62,36 @@ func (app *application) newFederation(configuration config.Config) (*federationP
 // federationHTTPClient trusts the system's CAs, plus caFile's when set.
 func federationHTTPClient(caFile string) (*http.Client, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone() //nolint:forcetypeassert // the default transport is always this type
-	if caFile != "" {
-		pem, err := os.ReadFile(caFile) //nolint:gosec // the admin names this file
-		if err != nil {
-			return nil, fmt.Errorf("reading FEDERATION_CA_FILE: %w", err)
-		}
-		pool, err := x509.SystemCertPool()
-		if err != nil {
-			pool = x509.NewCertPool()
-		}
-		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("FEDERATION_CA_FILE %s holds no PEM certificate", caFile)
-		}
+	pool, err := federationRoots(caFile)
+	if err != nil {
+		return nil, err
+	}
+	if pool != nil {
 		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 	}
 	return &http.Client{Transport: transport, Timeout: federationTimeout}, nil
+}
+
+// federationRoots are the system's root certificates and those in
+// FEDERATION_CA_FILE, or nil (the system's alone) when it is not set. A
+// private federation's CA usually issued this instance's certificate too,
+// so the certificate manager trusts them as well.
+func federationRoots(caFile string) (*x509.CertPool, error) {
+	if caFile == "" {
+		return nil, nil //nolint:nilnil // nil means the system's roots
+	}
+	pem, err := os.ReadFile(caFile) //nolint:gosec // the admin names this file
+	if err != nil {
+		return nil, fmt.Errorf("reading FEDERATION_CA_FILE: %w", err)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("FEDERATION_CA_FILE %s holds no PEM certificate", caFile)
+	}
+	return pool, nil
 }
 
 // federationAPI serves /federation/v1 for other instances, their act
@@ -93,6 +108,6 @@ func (app *application) federationAPI(api http.Handler) http.Handler {
 func (app *application) federatedProxy() http.Handler {
 	return federationapi.NewProxy(federationapi.ProxyDependencies{
 		Authenticator: app.sessions, Accounts: accountsstore.New(app.pool), Sender: app.client,
-		Instances: eventsstore.New(app.pool), Clock: clock.System{}, Logger: app.logger,
+		Instances: eventsstore.New(app.pool), Clock: clock.System{}, Logger: app.logger, Media: app.client,
 	})
 }

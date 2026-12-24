@@ -53,6 +53,8 @@ type ProxyDependencies struct {
 	Instances     Instances
 	Clock         clock.Clock
 	Logger        *slog.Logger
+	// Media relays LiveKit signalling to other instances; nil turns it off.
+	Media MediaPeers
 }
 
 // Proxy relays a device's API request to the instance hosting a server, as
@@ -73,14 +75,23 @@ func NewProxy(dependencies ProxyDependencies) *Proxy {
 	return &Proxy{dependencies: dependencies, recorded: map[string]time.Time{}}
 }
 
-// ServeHTTP relays /federated/{domain}/api/v1/... for a signed-in device.
+// ServeHTTP relays /federated/{domain}/api/v1/... for a signed-in device,
+// and /federated/{domain}/livekit/rtc... (relayLiveKit).
 func (proxy *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	domain, path, ok := strings.Cut(strings.TrimPrefix(request.URL.Path, ProxyPrefix), "/")
 	path = "/" + path
-	if !ok || !apiPath(path) || domain == "" {
+	switch {
+	case ok && domain != "" && liveKitPath(path):
+		proxy.relayLiveKit(writer, request, domain, path)
+	case !ok || !apiPath(path) || domain == "":
 		writeError(writer, http.StatusNotFound, "not_found", "Use /federated/{domain}/api/v1/...")
-		return
+	default:
+		proxy.relayAPI(writer, request, domain, path)
 	}
+}
+
+// relayAPI sends a device's API request to domain as an act request.
+func (proxy *Proxy) relayAPI(writer http.ResponseWriter, request *http.Request, domain, path string) {
 	user, device, ok := proxy.signedIn(writer, request)
 	if !ok {
 		return

@@ -351,6 +351,14 @@ jobs:
           for proxy in caddy nginx traefik; do
             scripts/release-gate.sh "$proxy" ci
           done
+      - name: Two federating instances (docs/federation-protocol.md §11)
+        run: tests/federation/run.sh ghcr.io/aazam476/nexus-chat-server:ci
+      - name: Keep the federation test's results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: federation-test-results
+          path: tests/e2e/test-results
 
   secrets:
     name: Secret scanning

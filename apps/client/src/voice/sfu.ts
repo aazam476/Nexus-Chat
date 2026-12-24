@@ -17,9 +17,14 @@ export interface SfuRoom {
   disconnect(): void;
 }
 
-/** The WebSocket URL of the instance's LiveKit, from its address and the path the server gave. */
+/**
+ * The WebSocket URL of LiveKit at `path` under `address`. The address may
+ * itself have a path: another instance's LiveKit is reached through the
+ * home instance, at /federated/DOMAIN/livekit (ADR 0019).
+ */
 export function liveKitUrl(address: string, path: string): string {
-  const url = new URL(path, address);
+  const base = address.endsWith("/") ? address : `${address}/`;
+  const url = new URL(path.replace(/^\/+/, ""), base);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   return url.toString().replace(/\/$/, "");
 }

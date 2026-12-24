@@ -215,7 +215,13 @@ has a domain; the Admin panel's federation policy decides which may
 ([federation-protocol.md](federation-protocol.md)). They check your
 certificate against the usual public CAs. A test network with its own CA can
 set `FEDERATION_CA_FILE` in `.env` to that CA's PEM file, which the server
-then trusts for other instances as well.
+then trusts for other instances as well, and when it checks its own
+certificate's chain.
+
+Members of your servers whose home is another instance call through your
+LiveKit, like everyone else: their own instance relays the signalling
+(at `/federated/{your domain}/livekit`), and their media comes straight to
+your LiveKit's ports.
 
 ## 3b. Push notifications
 

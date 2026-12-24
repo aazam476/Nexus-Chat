@@ -1,0 +1,2 @@
+go test fuzz v1
+string("{\"protoCol\":\"nexus-chat-federation\",\"versions\":[\"1\"],\"Api_BAse\":\"https://\"}")

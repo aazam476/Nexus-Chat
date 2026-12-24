@@ -1,22 +1,22 @@
 /**
  * Calls for every screen: one call at a time on this device, which stays
  * connected while the user moves between screens. The provider starts a
- * call controller once the user is signed in and messaging is ready, and
- * hands it the gateway's voice events.
+ * call controller per instance once the user is signed in and messaging is
+ * ready (voice/controllers.ts), and hands each its instance's gateway
+ * voice events.
  */
-import { getServer, type Client, type VoiceSelfState } from "@nexus-chat/api-client";
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { VoiceSelfState } from "@nexus-chat/api-client";
+import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
 
-import { useConnection } from "../connection/ConnectionContext";
-import { messengerOf, useMessaging } from "../messaging/MessagingContext";
+import { useScopedInstance } from "../federation/ServerScope";
 import { callPlatform } from "../platform/callMedia";
 import { CallAudio } from "../platform/mediaView";
-import { useGatewayEvents, useSendVoiceSignal } from "../realtime/GatewayContext";
-import { createVoiceApi } from "./api";
+import { useGatewayEvents } from "../realtime/GatewayContext";
 import type { CallState } from "./callState";
-import { CallController } from "./controller";
+import type { CallController } from "./controller";
+import { useCallControllers, useCallSources } from "./controllers";
 import type { CallPlatform } from "./platform";
-import { parseRoom, type CallPlace } from "./room";
+import type { CallPlace } from "./room";
 
 /** Calls as the screens use them. */
 export interface Voice {
@@ -24,6 +24,8 @@ export interface Voice {
   supported: boolean;
   call: CallState | undefined;
   join: (place: CallPlace) => Promise<void>;
+  /** Joins a call on the instance `key` names: "" for home, else its domain. */
+  joinOn?: (key: string, place: CallPlace) => Promise<void>;
   leave: () => Promise<void>;
   setSelf: (change: Partial<VoiceSelfState>) => Promise<void>;
   setTalking: (talking: boolean) => void;
@@ -44,90 +46,78 @@ export interface VoiceProviderProps {
   children: ReactNode;
 }
 
-/** The place of a room the user was moved to: a channel of the server the call is in, or a DM. */
-async function placeOf(
-  client: Client,
-  room: string,
-  current: CallPlace | undefined,
-): Promise<CallPlace | undefined> {
-  const parsed = parseRoom(room);
-  if (parsed?.kind === "conversation") {
-    return { kind: "conversation", conversationId: parsed.id };
-  }
-  if (parsed === undefined || current?.kind !== "channel") {
-    return undefined;
-  }
-  const { data } = await getServer({ client, path: { serverId: current.serverId } });
-  const channel = data?.channels.find((candidate) => candidate.id === parsed.id);
-  return channel?.audienceId === undefined
-    ? undefined
-    : { kind: "channel", serverId: current.serverId, channelId: channel.id, audienceId: channel.audienceId };
+/** The call, from whichever instance's controller has one. */
+function useCalls(): {
+  call: CallState | undefined;
+  key: string | undefined;
+  onChange: (key: string, state: CallState | undefined) => void;
+} {
+  const [calls, setCalls] = useState<ReadonlyMap<string, CallState>>(() => new Map());
+  const onChange = useCallback((key: string, state: CallState | undefined) => {
+    setCalls((current) => {
+      const next = new Map(current);
+      if (state === undefined) {
+        next.delete(key);
+      } else {
+        next.set(key, state);
+      }
+      return next;
+    });
+  }, []);
+  const [entry] = calls;
+  return { call: entry?.[1], key: entry?.[0], onChange };
 }
 
-function useController(platform: CallPlatform | undefined, onChange: (state: CallState | undefined) => void) {
-  const { client, address, user } = useConnection();
-  const messenger = messengerOf(useMessaging());
-  const sendSignal = useSendVoiceSignal();
-  const controller = useMemo(() => {
-    if (
-      platform === undefined ||
-      client === undefined ||
-      address === undefined ||
-      user === undefined ||
-      messenger === undefined
-    ) {
-      return undefined;
-    }
-    const made: CallController = new CallController(
-      {
-        selfId: user.id,
-        api: createVoiceApi(client, platform.liveKitOnly === true),
-        keys: messenger,
-        devices: platform.devices,
-        transports: platform.transports({ address, selfId: user.id }),
-        sendSignal,
-        resolvePlace: (room) => placeOf(client, room, made.current?.place),
-      },
-      onChange,
-    );
-    return made;
-  }, [platform, client, address, user, messenger, sendSignal, onChange]);
-  useEffect(
-    () => () => {
-      void controller?.leave();
-    },
-    [controller],
-  );
-  return controller;
+/** Calls through the controller of the instance `key` names ("" for home), leaving any other call first. */
+function useCallActions(
+  controllers: ReadonlyMap<string, CallController>,
+  active: string | undefined,
+): Pick<Voice, "join" | "leave" | "setSelf" | "setTalking" | "switchDevice"> & {
+  joinOn: (key: string, place: CallPlace) => Promise<void>;
+} {
+  return useMemo(() => {
+    const current = (): CallController | undefined => controllers.get(active ?? "");
+    const joinOn = async (key: string, place: CallPlace): Promise<void> => {
+      if (active !== undefined && active !== key) {
+        await controllers.get(active)?.leave();
+      }
+      await controllers.get(key)?.join(place);
+    };
+    return {
+      joinOn,
+      join: (place) => joinOn("", place),
+      leave: () => current()?.leave() ?? Promise.resolve(),
+      setSelf: (change) => current()?.setSelf(change) ?? Promise.resolve(),
+      setTalking: (talking) => current()?.setTalking(talking),
+      switchDevice: (kind, deviceId) => current()?.switchDevice(kind, deviceId) ?? Promise.resolve(),
+    };
+  }, [controllers, active]);
 }
 
 /** Holds this device's call for everything inside it. */
 export function VoiceProvider({ platform = defaultPlatform(), children }: VoiceProviderProps): ReactNode {
-  const [call, setCall] = useState<CallState | undefined>();
+  const { call, key, onChange } = useCalls();
   const [volumes, setVolumes] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const controller = useController(platform, setCall);
+  const controllers = useCallControllers(platform, onChange);
   useGatewayEvents((event) => {
-    controller?.event(event);
+    controllers.get(event.domain ?? "")?.event(event);
   });
   const setVolume = useCallback((userId: string, volume: number) => {
     setVolumes((current) => new Map(current).set(userId, Math.min(1, Math.max(0, volume))));
   }, []);
+  const actions = useCallActions(controllers, key);
   const value = useMemo<Voice>(
     () => ({
-      supported: controller !== undefined,
+      supported: controllers.has(""),
       call,
-      join: (place) => controller?.join(place) ?? Promise.resolve(),
-      leave: () => controller?.leave() ?? Promise.resolve(),
-      setSelf: (change) => controller?.setSelf(change) ?? Promise.resolve(),
-      setTalking: (talking) => controller?.setTalking(talking),
-      switchDevice: (kind, deviceId) => controller?.switchDevice(kind, deviceId) ?? Promise.resolve(),
+      ...actions,
       listDevices: () => platform?.listDevices() ?? Promise.resolve([]),
       volumes,
       setVolume,
     }),
-    [controller, call, platform, volumes, setVolume],
+    [controllers, call, actions, platform, volumes, setVolume],
   );
-  const selfId = useConnection().user?.id;
+  const selfId = useCallSources().find((source) => source.key === key)?.user.id;
   const deaf =
     call !== undefined &&
     (call.self.deaf || call.participants.some((person) => person.userId === selfId && person.serverDeaf));
@@ -146,11 +136,19 @@ function defaultPlatform(): CallPlatform | undefined {
   return platformOnce.value;
 }
 
-/** Calls; only inside a {@link VoiceProvider}. */
+/**
+ * Calls; only inside a {@link VoiceProvider}. On the screens of a server
+ * on another instance, joining joins that instance's call.
+ */
 export function useVoice(): Voice {
   const voice = use(VoiceContext);
+  const scoped = useScopedInstance();
   if (voice === undefined) {
     throw new Error("useVoice needs a VoiceProvider");
   }
-  return voice;
+  const { joinOn } = voice;
+  if (scoped === undefined || joinOn === undefined) {
+    return voice;
+  }
+  return { ...voice, join: (place) => joinOn(scoped.domain, place) };
 }

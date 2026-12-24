@@ -158,9 +158,13 @@ export class Messenger {
       audience.audienceId,
       async () => {
         await rememberAudience(this.context.database, audience);
-        await joinAudience(this.context, audience);
+        // A history bundle the join's sync applied brings history to read
+        // even where this device read the archive before.
+        const newHistory = await joinAudience(this.context, audience);
         for (const channelId of audience.channelIds) {
-          await readChannelHistoryOnce(this.context, audience, channelId);
+          await (newHistory.has(channelId)
+            ? readChannelHistory(this.context, audience, channelId)
+            : readChannelHistoryOnce(this.context, audience, channelId));
         }
       },
       audience.channelIds,

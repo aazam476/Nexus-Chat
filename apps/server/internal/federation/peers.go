@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -135,7 +136,7 @@ func (directory *Directory) fetch(ctx context.Context, domain string) (Peer, err
 
 // peerFrom checks a discovery document and keeps what federation needs.
 func peerFrom(domain string, parsed document) (Peer, error) {
-	if parsed.Protocol != "nexus-chat-federation" || !contains(parsed.Versions, "1") || !strings.HasPrefix(parsed.APIBase, "https://") {
+	if parsed.Protocol != "nexus-chat-federation" || !contains(parsed.Versions, "1") || !httpsBase(parsed.APIBase) {
 		return Peer{}, fmt.Errorf("%w: %s does not federate with protocol version 1 over HTTPS", ErrUnreachable, domain)
 	}
 	peer := Peer{
@@ -151,6 +152,14 @@ func peerFrom(domain string, parsed document) (Peer, error) {
 	return peer, nil
 }
 
+// httpsBase reports whether base is an HTTPS URL with a host and nothing
+// after its path.
+func httpsBase(base string) bool {
+	parsed, err := url.Parse(base)
+	return err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil &&
+		parsed.RawQuery == "" && parsed.Fragment == "" && !parsed.ForceQuery
+}
+
 // lifetime is how long a response may be cached, from its Cache-Control.
 func lifetime(cacheControl string) time.Duration {
 	for directive := range strings.SplitSeq(cacheControl, ",") {
@@ -162,7 +171,11 @@ func lifetime(cacheControl string) time.Duration {
 		if err != nil || seconds < 0 {
 			return defaultCache
 		}
-		return min(time.Duration(seconds)*time.Second, maximumCache)
+		// Compared before multiplying, which a huge max-age would overflow.
+		if seconds >= int(maximumCache/time.Second) {
+			return maximumCache
+		}
+		return time.Duration(seconds) * time.Second
 	}
 	return defaultCache
 }

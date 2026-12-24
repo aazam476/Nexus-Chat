@@ -80,6 +80,9 @@ describe("an SFU call", () => {
   it("reaches LiveKit through the instance", () => {
     expect(liveKitUrl("https://chat.example.com", "/livekit")).toBe("wss://chat.example.com/livekit");
     expect(liveKitUrl("http://localhost:8080/", "/livekit/")).toBe("ws://localhost:8080/livekit");
+    expect(liveKitUrl("https://home.example/federated/other.example", "/livekit")).toBe(
+      "wss://home.example/federated/other.example/livekit",
+    );
   });
 
   it("connects, keys and publishes only what changed", async () => {

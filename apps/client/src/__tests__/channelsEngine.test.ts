@@ -73,6 +73,19 @@ describe("server channels in the messaging engine", () => {
     expect(instance.bundles).toBe(1);
   });
 
+  it("report a bundle that arrives while a member opens the channel again", async () => {
+    const { ada, grace } = await setUp();
+    await joinAudience(ada.context, audience);
+    await sendToChannel(ada.context, audience, { channelId: general }, text("before you came"));
+    expect([...(await joinAudience(grace.context, audience))]).toEqual([]);
+
+    // Ada's device sends the bundle; Grace's opens the channel again before syncing.
+    await syncAudience(ada.context, audience);
+    expect([...(await joinAudience(grace.context, audience))]).toEqual([general]);
+    expect(await readChannelHistory(grace.context, audience, general)).toBe(1);
+    expect(await texts(grace.context, general)).toEqual(["before you came"]);
+  });
+
   it("drop a message whose server tag names another channel than the one inside", async () => {
     const { instance, ada, grace } = await setUp();
     await joinAudience(ada.context, audience);

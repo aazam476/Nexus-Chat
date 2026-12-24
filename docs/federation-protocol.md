@@ -118,6 +118,20 @@ instance's MLS groups, and keeps its history keys in the home key backup
 under the blob prefix `r.{domain}.`, so the instances' backups never
 overwrite each other.
 
+Calls in a server on another instance go through that instance's LiveKit,
+with a call controller per instance on the device and that instance's
+channel keys. They never use the direct (P2P) mesh, whose signals travel
+over the home instance's gateway, which does not reach devices elsewhere;
+the device joins with `liveKitOnly`. LiveKit's signalling goes through the
+home instance too, at `/federated/{domain}/livekit/rtc...`: the web app may
+only connect to its own instance (its Content-Security-Policy), and
+browsers cannot send a session token with a WebSocket. That relay takes
+`GET` only (WebSocket upgrades included), needs no session (the LiveKit
+token in the query is what authenticates, at the other instance), reaches
+only instances the federation policy allows, refuses escaped paths and
+dot segments, and forwards no credentials of the home instance. Media goes
+straight to the other instance's LiveKit.
+
 ## 6. Endpoints (v1)
 
 All under `api_base`, JSON bodies, idempotent by `Nexus-Request-Id`.
@@ -202,7 +216,22 @@ Unknown JSON fields are ignored; removing fields requires a new version.
 
 ## 11. Testing
 
-The federation suite runs two (later three) instances in Docker Compose with a
-test CA. Scenario: a remote user joins `+server@instanceA`, chats, reacts,
-joins voice, and gets banned. Also covered: signature failures, replay,
-denylist, and queue/retry when a peer is stopped and restarted.
+`tests/federation/run.sh <server image>` runs two instances, `home.test`
+and `other.test`, in Docker Compose (`tests/federation/compose.yml`), each
+with its own database, a certificate from a throwaway test CA and that CA
+trusted for federation (`FEDERATION_CA_FILE`), plus a LiveKit for
+`other.test`. A real browser then signs up a user on each
+(`tests/e2e/specs/federation.spec.ts`): the `other.test` user makes a
+server and writes in it; the `home.test` user joins it with its invite
+link through their own instance, reads the history from before they came,
+chats and reacts with the owner, end-to-end encrypted, calls them in the
+server's voice channel (both cameras, through the relayed LiveKit), and is
+then banned, after which the server is gone from their list. CI runs it on
+every push, with the image it just built.
+
+The Go tests cover unsigned and forged requests, an instance acting for
+users of another, replay, key rotation, the federation policy (incoming and
+outgoing), the act allowlist, the relays, and the events outbox's retries
+with backoff while a peer is unreachable. Fuzz tests feed arbitrary input
+to what other instances and devices control: act requests, event batches,
+relay paths, `Nexus-Actor`, discovery documents and their `Cache-Control`.
