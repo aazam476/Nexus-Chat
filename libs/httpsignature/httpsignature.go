@@ -28,34 +28,15 @@ var (
 	ErrInvalid    = errors.New("the signature or content digest does not verify")
 )
 
-// components are what the signature covers.
-func components() httpsign.Fields {
-	return httpsign.Headers("@method", "@authority", "@path", "content-digest")
-}
-
 // https is the scheme the profile assumes: servers talk over TLS, often
 // terminated in front of the service, which then sees plain HTTP.
 func https(*http.Request) string { return "https" }
 
-// Sign adds Content-Digest, Signature-Input and Signature headers to req,
-// signed with key and naming keyID. req's body is read and restored.
+// Sign adds Content-Digest, Signature-Input and Signature headers to req in
+// the Basic profile, signed with key and naming keyID. req's body is read
+// and restored.
 func Sign(req *http.Request, key ed25519.PrivateKey, keyID string) error {
-	if len(key) != ed25519.PrivateKeySize {
-		return errors.New("the signing key must be a 64-byte Ed25519 private key")
-	}
-	if err := setDigest(req); err != nil {
-		return err
-	}
-	config := httpsign.NewSignConfig().SignCreated(true).SetKeyID(keyID).SetSchemeFromRequest(https).SetMaxBodySize(MaximumBody)
-	// The constructor fails only for a nil key, ruled out above.
-	signer, _ := httpsign.NewEd25519Signer(key, config, components())
-	input, signature, err := httpsign.SignRequest(Name, *signer, req)
-	if err != nil {
-		return fmt.Errorf("signing the request: %w", err)
-	}
-	req.Header.Set("Signature-Input", input)
-	req.Header.Set("Signature", signature)
-	return nil
+	return Basic().Sign(req, key, keyID, "")
 }
 
 // setDigest adds the body's Content-Digest.
@@ -91,44 +72,23 @@ func readBody(req *http.Request) ([]byte, error) {
 // KeyLookup finds the public key a keyid names, or ErrUnknownKey.
 type KeyLookup func(keyID string) (ed25519.PublicKey, error)
 
-// Verify checks req's signature and content digest and returns the keyid
-// whose key signed it. req's body is read and restored.
+// Verify checks req's signature in the Basic profile and its content digest,
+// and returns the keyid whose key signed it. req's body is read and restored.
 func Verify(req *http.Request, lookup KeyLookup) (string, error) {
-	details, err := httpsign.RequestDetails(Name, req)
-	if err != nil || details.KeyID == nil {
-		return "", ErrUnsigned
-	}
-	key, err := lookup(*details.KeyID)
-	if err != nil {
-		return "", err
-	}
+	details, err := Basic().Verify(req, lookup)
+	return details.KeyID, err
+}
+
+// checkDigest checks the body against its Content-Digest and puts the body back.
+func checkDigest(req *http.Request) error {
 	body, err := readBody(req)
 	if err != nil {
-		return "", err
+		return err
 	}
 	reader := io.NopCloser(bytes.NewReader(body))
 	if httpsign.ValidateContentDigestHeader(req.Header.Values("Content-Digest"), &reader, []string{httpsign.DigestSha256}) != nil {
-		return "", ErrInvalid
+		return ErrInvalid
 	}
 	req.Body = io.NopCloser(bytes.NewReader(body))
-	if err := verifySignature(req, key); err != nil {
-		return "", err
-	}
-	return *details.KeyID, nil
-}
-
-// verifySignature checks the signature itself, its covered components and its time.
-func verifySignature(req *http.Request, key ed25519.PublicKey) error {
-	// crypto/ed25519 panics on a key of the wrong length.
-	if len(key) != ed25519.PublicKeySize {
-		return ErrInvalid
-	}
-	config := httpsign.NewVerifyConfig().SetVerifyCreated(true).SetNotOlderThan(Window).SetNotNewerThan(Window).
-		SetSchemeFromRequest(https).SetAllowedAlgs([]string{"ed25519"}).SetMaxBodySize(MaximumBody)
-	// The constructor fails only for a nil key, ruled out above.
-	verifier, _ := httpsign.NewEd25519Verifier(key, config, components())
-	if httpsign.VerifyRequest(Name, *verifier, req) != nil {
-		return ErrInvalid
-	}
 	return nil
 }
