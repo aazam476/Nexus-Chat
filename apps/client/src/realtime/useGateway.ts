@@ -7,13 +7,15 @@ import type { CurrentUser } from "@nexus-chat/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useConnection } from "../connection/ConnectionContext";
-import { GatewayClient, type GatewayEvent, type TypingPlace } from "./gatewayClient";
+import { GatewayClient, type GatewayEvent, type TypingPlace, type VoiceSignal } from "./gatewayClient";
 
 /** The user's own presence, as the gateway reports it. */
 export interface OwnPresence {
   status: string | undefined;
   /** Sends a typing frame for the conversation while connected. */
   reportTyping: (place: TypingPlace) => void;
+  /** Relays a P2P call's signalling message while connected. */
+  sendVoiceSignal: (signal: VoiceSignal) => void;
 }
 
 /**
@@ -52,7 +54,10 @@ export function useGateway(token: string | undefined, onEvent?: (event: GatewayE
   const reportTyping = useCallback((place: TypingPlace) => {
     clientRef.current?.reportTyping(place);
   }, []);
-  return { status, reportTyping };
+  const sendVoiceSignal = useCallback((signal: VoiceSignal) => {
+    clientRef.current?.sendVoiceSignal(signal);
+  }, []);
+  return { status, reportTyping, sendVoiceSignal };
 }
 
 interface Appliers {

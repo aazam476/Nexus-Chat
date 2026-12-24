@@ -10,6 +10,15 @@ export type TypingPlace = { conversationId: string } | { channelId: string };
 /** The subprotocol of protocol version 1. */
 export const subprotocol = "nexus-chat.v1";
 
+/** A WebRTC signalling message for one peer in a P2P call (protocol §4.2). */
+export interface VoiceSignal {
+  /** The call's room, as "channel:<id>" or "conversation:<id>". */
+  room: string;
+  /** The user the message is for. */
+  to: string;
+  data: unknown;
+}
+
 /** A server event: a frame with a sequence number. */
 export interface GatewayEvent {
   type: string;
@@ -82,6 +91,11 @@ export class GatewayClient {
   /** Tells the other members of a conversation or server channel that the user is typing (protocol §4.1). */
   reportTyping(place: TypingPlace): void {
     this.send({ type: "typing", data: place });
+  }
+
+  /** Relays a P2P call's signalling message to another participant. */
+  sendVoiceSignal(signal: VoiceSignal): void {
+    this.send({ type: "voice_signal", data: signal });
   }
 
   private open(): void {

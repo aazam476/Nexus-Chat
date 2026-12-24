@@ -50,9 +50,17 @@ describe("GatewayClient", () => {
     jest.advanceTimersByTime(1000);
     client.reportActivity(true);
     client.reportTyping({ conversationId: "dm" });
+    client.sendVoiceSignal({ room: "conversation:dm", to: "grace", data: { sdp: "offer" } });
 
-    expect(socket.sent.map((frame) => frame.type)).toEqual(["identify", "heartbeat", "activity", "typing"]);
+    expect(socket.sent.map((frame) => frame.type)).toEqual([
+      "identify",
+      "heartbeat",
+      "activity",
+      "typing",
+      "voice_signal",
+    ]);
     expect(socket.sent[3]?.data).toEqual({ conversationId: "dm" });
+    expect(socket.sent[4]?.data).toEqual({ room: "conversation:dm", to: "grace", data: { sdp: "offer" } });
     expect(socket.sent[0]?.data).toEqual({ token: "nxs_t" });
     expect(socket.sent[1]?.data).toEqual({ lastSequence: 2 });
     expect(events).toEqual([

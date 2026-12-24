@@ -6,7 +6,7 @@
 import { createContext, use, useEffect, useMemo, useRef, type ReactNode } from "react";
 
 import { useConnection } from "../connection/ConnectionContext";
-import type { GatewayEvent, TypingPlace } from "./gatewayClient";
+import type { GatewayEvent, TypingPlace, VoiceSignal } from "./gatewayClient";
 import { useGateway } from "./useGateway";
 
 type Listener = (event: GatewayEvent) => void;
@@ -16,6 +16,7 @@ interface Gateway {
   status: string | undefined;
   subscribe: (listener: Listener) => () => void;
   reportTyping: (place: TypingPlace) => void;
+  sendVoiceSignal: (signal: VoiceSignal) => void;
 }
 
 const GatewayContext = createContext<Gateway | undefined>(undefined);
@@ -34,11 +35,12 @@ export function GatewayProvider({ children }: GatewayProviderProps): ReactNode {
       listener(event);
     }
   });
-  const { reportTyping } = presence;
+  const { reportTyping, sendVoiceSignal } = presence;
   const value = useMemo<Gateway>(
     () => ({
       status: presence.status,
       reportTyping,
+      sendVoiceSignal,
       subscribe: (listener) => {
         listenersRef.current.add(listener);
         return () => {
@@ -46,7 +48,7 @@ export function GatewayProvider({ children }: GatewayProviderProps): ReactNode {
         };
       },
     }),
-    [presence.status, reportTyping],
+    [presence.status, reportTyping, sendVoiceSignal],
   );
   return <GatewayContext value={value}>{children}</GatewayContext>;
 }
@@ -83,4 +85,9 @@ export function useGatewayEvents(handler: Listener): void {
 /** Tells the other members of a conversation or channel that the user is typing. */
 export function useReportTyping(): (place: TypingPlace) => void {
   return useGatewayContext().reportTyping;
+}
+
+/** Relays a P2P call's signalling message to another participant. */
+export function useSendVoiceSignal(): (signal: VoiceSignal) => void {
+  return useGatewayContext().sendVoiceSignal;
 }

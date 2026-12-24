@@ -10,6 +10,8 @@
  * device, so that a sync after a restart applies them as channels even
  * before the server screens load them again.
  */
+import type { CallKey } from "@nexus-chat/crypto";
+
 import type { LocalDatabase } from "../storage/localDatabase";
 import type { MessagingApi } from "./engine/api";
 import { syncAudience, type Audience } from "./engine/channels";
@@ -27,6 +29,7 @@ import {
   sendToChannel,
 } from "./engine/channelSend";
 import { rememberAudience, storedAudience } from "./engine/audienceMemory";
+import { currentCallKey, refreshKeys } from "./engine/callKeys";
 import type { EngineContext } from "./engine/context";
 import { readMissedHistory } from "./engine/archive";
 import { loadMessages } from "./engine/history";
@@ -194,6 +197,21 @@ export class Messenger {
   /** Sends a payload and returns its message ID. */
   send(conversationId: string, payload: Payload): Promise<string> {
     return this.run(conversationId, () => sendPayload(this.context, conversationId, payload));
+  }
+
+  /**
+   * The media key of the call in `room`, from the group of the conversation
+   * or audience that carries it; none while this device is not in it.
+   * Listeners hear the conversation change when its epoch may have moved.
+   */
+  callKey(conversationId: string, room: string): Promise<CallKey | undefined> {
+    return currentCallKey(this.context, conversationId, room);
+  }
+
+  /** Moves the group to a new epoch, as when someone leaves a call in it. */
+  async refreshKeys(conversationId: string): Promise<void> {
+    await this.run(conversationId, () => refreshKeys(this.context, conversationId));
+    await this.sync(conversationId);
   }
 
   /** Every message this device holds for the conversation or channel. */
