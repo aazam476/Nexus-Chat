@@ -77,5 +77,8 @@ func (handler *Handler) UpdateVoiceSettings(ctx context.Context, request api.Upd
 	if err != nil {
 		return nil, err
 	}
+	if err := handler.service.Rebalance(ctx); err != nil {
+		return nil, err
+	}
 	return api.UpdateVoiceSettings204Response{}, nil
 }

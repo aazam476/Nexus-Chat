@@ -50,6 +50,23 @@ func TestTheWebClientServesEverythingElse(t *testing.T) {
 	assert.Equal(t, "app", recorder.Body.String())
 }
 
+func TestLiveKitIsReachedNextToTheWebClient(t *testing.T) {
+	answer := func(body string) http.Handler {
+		return http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { _, _ = writer.Write([]byte(body)) })
+	}
+	handler := NewHandler(Features{}, Options{
+		Logger: slog.New(slog.DiscardHandler), WebClient: answer("app"), LiveKit: answer("livekit"),
+	})
+	get := func(path string) string {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		return recorder.Body.String()
+	}
+
+	assert.Equal(t, "livekit", get("/livekit/rtc"))
+	assert.Equal(t, "app", get("/login"))
+}
+
 func TestOnlyTheAPIMayBeEmbeddedByOtherOrigins(t *testing.T) {
 	handler := securityHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	policy := func(path string) string {

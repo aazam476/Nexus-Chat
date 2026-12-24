@@ -231,8 +231,14 @@ func TestHandlersNeedASession(t *testing.T) {
 		func() error { _, err := handler.LeaveVoice(ctx, api.LeaveVoiceRequestObject{}); return err },
 		func() error { _, err := handler.SetVoiceState(ctx, api.SetVoiceStateRequestObject{}); return err },
 		func() error { _, err := handler.GetVoiceRoom(ctx, api.GetVoiceRoomRequestObject{}); return err },
-		func() error { _, err := handler.ListServerVoiceRooms(ctx, api.ListServerVoiceRoomsRequestObject{}); return err },
-		func() error { _, err := handler.ModerateVoiceMember(ctx, api.ModerateVoiceMemberRequestObject{}); return err },
+		func() error {
+			_, err := handler.ListServerVoiceRooms(ctx, api.ListServerVoiceRoomsRequestObject{})
+			return err
+		},
+		func() error {
+			_, err := handler.ModerateVoiceMember(ctx, api.ModerateVoiceMemberRequestObject{})
+			return err
+		},
 	}
 	for _, call := range calls {
 		require.ErrorIs(t, call(), errNoPrincipal)

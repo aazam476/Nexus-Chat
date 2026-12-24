@@ -3,6 +3,7 @@ package voice
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -13,10 +14,12 @@ import (
 )
 
 // people are the fixture's users: people[0] moderates, the rest are members.
+// people are in ID order, which is the order a room lists people who
+// joined at the same moment, as everyone in the fixture's fixed clock does.
 var people = func() []uuid.UUID {
 	ids := make([]uuid.UUID, 8)
 	for index := range ids {
-		ids[index] = uuid.New()
+		ids[index] = uuid.MustParse(fmt.Sprintf("0195f0e0-0000-7000-8000-%012d", index+1))
 	}
 	return ids
 }()

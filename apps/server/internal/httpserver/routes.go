@@ -162,7 +162,10 @@ func NewHandler(features Features, options Options) http.Handler {
 		mux.Handle("GET /", options.WebClient)
 	}
 	if options.LiveKit != nil {
-		mux.Handle(voice.LiveKitPath+"/", options.LiveKit)
+		// GET only: LiveKit's signalling is a WebSocket and a validation
+		// request, and a method-less pattern would clash with the web
+		// client's "GET /".
+		mux.Handle("GET "+voice.LiveKitPath+"/", options.LiveKit)
 	}
 	routes := api.HandlerFromMux(strict, mux)
 	withMiddleware := clientip.Middleware(options.TrustedProxies, securityHeaders(allowCrossOrigin(limitRequestBodies(routes))))
