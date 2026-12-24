@@ -90,6 +90,7 @@ func (app *application) allFeatures(ctx context.Context, configuration config.Co
 		return httpserver.Features{}, err
 	}
 	features.Profiles = app.buildRealtimeAndProfiles(configuration)
+	app.hub.ForwardTo(app.outbox) // other instances' users get events through their own
 	app.addEncryptionFeatures(&features)
 	if err := app.addSocialFeatures(&features, configuration); err != nil {
 		return httpserver.Features{}, err

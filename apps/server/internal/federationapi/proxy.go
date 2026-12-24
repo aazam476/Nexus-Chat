@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -15,6 +17,8 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/auth/session"
 	sessionstore "github.com/aazam476/nexus-chat/apps/server/internal/auth/session/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/federation"
+	eventsstore "github.com/aazam476/nexus-chat/apps/server/internal/federationevents/store"
+	"github.com/aazam476/nexus-chat/apps/server/internal/platform/clock"
 )
 
 // ProxyPrefix is where devices reach servers hosted on other instances:
@@ -36,18 +40,37 @@ type Sender interface {
 	Do(ctx context.Context, domain string, request federation.Request) (*http.Response, error)
 }
 
+// Instances records which instances local users use servers on.
+type Instances interface {
+	RecordUserInstance(ctx context.Context, arg eventsstore.RecordUserInstanceParams) error
+}
+
+// ProxyDependencies are what the relay needs.
+type ProxyDependencies struct {
+	Authenticator Authenticator
+	Accounts      Accounts
+	Sender        Sender
+	Instances     Instances
+	Clock         clock.Clock
+	Logger        *slog.Logger
+}
+
 // Proxy relays a device's API request to the instance hosting a server, as
 // a signed act request for the device's user.
 type Proxy struct {
-	authenticator Authenticator
-	accounts      Accounts
-	sender        Sender
-	logger        *slog.Logger
+	dependencies ProxyDependencies
+	mutex        sync.Mutex
+	// recorded is when each user and instance was last written, so busy
+	// clients do not write on every request.
+	recorded map[string]time.Time
 }
 
+// recordEvery is how often a user's use of an instance is written.
+const recordEvery = time.Hour
+
 // NewProxy returns the relay.
-func NewProxy(authenticator Authenticator, accounts Accounts, sender Sender, logger *slog.Logger) *Proxy {
-	return &Proxy{authenticator: authenticator, accounts: accounts, sender: sender, logger: logger}
+func NewProxy(dependencies ProxyDependencies) *Proxy {
+	return &Proxy{dependencies: dependencies, recorded: map[string]time.Time{}}
 }
 
 // ServeHTTP relays /federated/{domain}/api/v1/... for a signed-in device.
@@ -74,7 +97,7 @@ func (proxy *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request)
 	if contentType := request.Header.Get("Content-Type"); contentType != "" {
 		query.Set(actContentType, contentType)
 	}
-	response, err := proxy.sender.Do(request.Context(), domain, federation.Request{
+	response, err := proxy.dependencies.Sender.Do(request.Context(), domain, federation.Request{
 		Method: http.MethodPost, Path: "/act?" + query.Encode(), Actor: user.Username, Body: body,
 	})
 	if err != nil {
@@ -82,7 +105,29 @@ func (proxy *Proxy) ServeHTTP(writer http.ResponseWriter, request *http.Request)
 		return
 	}
 	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode/100 == 2 {
+		proxy.record(request.Context(), user.ID, domain)
+	}
 	relay(writer, response)
+}
+
+// record notes that userID uses a server on domain, so domain's events
+// reach the user and their devices know to follow it.
+func (proxy *Proxy) record(ctx context.Context, userID uuid.UUID, domain string) {
+	key, now := userID.String()+" "+domain, proxy.dependencies.Clock.Now()
+	proxy.mutex.Lock()
+	fresh := now.Sub(proxy.recorded[key]) < recordEvery
+	if !fresh {
+		proxy.recorded[key] = now
+	}
+	proxy.mutex.Unlock()
+	if fresh {
+		return
+	}
+	err := proxy.dependencies.Instances.RecordUserInstance(ctx, eventsstore.RecordUserInstanceParams{UserID: userID, Domain: domain, Now: now})
+	if err != nil {
+		proxy.dependencies.Logger.ErrorContext(ctx, "recording a federated instance", slog.Any("error", err))
+	}
 }
 
 // signedIn checks the device's session, answering 401 itself when there is none.
@@ -92,17 +137,17 @@ func (proxy *Proxy) signedIn(writer http.ResponseWriter, request *http.Request) 
 		writeError(writer, http.StatusUnauthorized, "unauthorized", "Log in to do this.")
 		return accountsstore.User{}, uuid.Nil, false
 	}
-	found, err := proxy.authenticator.Authenticate(request.Context(), token)
+	found, err := proxy.dependencies.Authenticator.Authenticate(request.Context(), token)
 	if errors.Is(err, session.ErrInvalidSession) {
 		writeError(writer, http.StatusUnauthorized, "unauthorized", "Log in to do this.")
 		return accountsstore.User{}, uuid.Nil, false
 	}
 	var user accountsstore.User
 	if err == nil {
-		user, err = proxy.accounts.GetUserByID(request.Context(), found.UserID)
+		user, err = proxy.dependencies.Accounts.GetUserByID(request.Context(), found.UserID)
 	}
 	if err != nil {
-		proxy.logger.ErrorContext(request.Context(), "federated request failed", slog.Any("error", err))
+		proxy.dependencies.Logger.ErrorContext(request.Context(), "federated request failed", slog.Any("error", err))
 		writeError(writer, http.StatusInternalServerError, "internal_error", "Something went wrong on the server.")
 		return accountsstore.User{}, uuid.Nil, false
 	}
@@ -117,7 +162,7 @@ func (proxy *Proxy) unreachable(writer http.ResponseWriter, request *http.Reques
 	case errors.Is(err, federation.ErrNoDomain):
 		writeError(writer, http.StatusConflict, "federation_unavailable", "This instance needs a domain before it can federate.")
 	default:
-		proxy.logger.WarnContext(request.Context(), "another instance did not answer",
+		proxy.dependencies.Logger.WarnContext(request.Context(), "another instance did not answer",
 			slog.String("domain", domain), slog.Any("error", err))
 		writeError(writer, http.StatusBadGateway, "instance_unreachable", domain+" did not answer.")
 	}

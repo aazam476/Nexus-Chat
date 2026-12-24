@@ -325,6 +325,7 @@ func (app *application) serve(ctx context.Context, sockets listeners) error {
 	go realtime.NewSweeper(app.hub, accountsstore.New(app.pool), app.voice, app.logger).Run(ctx, realtime.SweepInterval())
 	go servers.AuditPruner{Service: app.serverService, Logger: app.logger}.Run(ctx, auditPruneInterval)
 	go app.push.Run(ctx)
+	go app.outbox.Run(ctx) // events for other instances' users
 
 	var failure error
 	select {

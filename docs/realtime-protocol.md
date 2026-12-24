@@ -162,6 +162,7 @@ replayed. Frames with `seq` are events.
 | `voice_transport`     | yes   | `{ "room", "transport": "sfu" }`: the call moved from a P2P mesh to LiveKit; get new credentials with `POST /api/v1/voice/rejoin` and reconnect                                                         |
 | `voice_signal`        | yes   | `{ "room", "from", "data" }`: P2P signalling from another participant (§4.2)                                                                                                                            |
 | `voice_moved`         | yes   | `{ "room" }`: a moderator moved you to another voice channel; join it with `POST /api/v1/voice/join`                                                                                                    |
+| `federated_event`     | yes   | `{ "domain", "type", "data" }`: the event `type` with `data` from a server hosted on `domain`; IDs in it are that instance's, and the device asks it through `/federated/{domain}/api/v1/...`           |
 
 `CurrentUser` is the object from `GET /api/v1/users/me`. `Presence` is:
 

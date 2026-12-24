@@ -45,6 +45,8 @@ const (
 	TypeMlsMessages = "mls_messages"
 	// TypeReadUpdate: the user read a conversation further on some device.
 	TypeReadUpdate = "read_update"
+	// TypeFederatedEvent: an event from a server hosted on another instance.
+	TypeFederatedEvent = "federated_event"
 )
 
 var errMalformed = errors.New("malformed frame")

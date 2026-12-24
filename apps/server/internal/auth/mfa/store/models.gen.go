@@ -91,6 +91,21 @@ type ConversationRead struct {
 	UpdatedAt      time.Time
 }
 
+type FederationOutbox struct {
+	ID        int64
+	Domain    string
+	Usernames []string
+	EventType string
+	Data      []byte
+	CreatedAt time.Time
+}
+
+type FederationUserInstance struct {
+	UserID     uuid.UUID
+	Domain     string
+	LastUsedAt time.Time
+}
+
 type FriendRequest struct {
 	SenderID    uuid.UUID
 	RecipientID uuid.UUID

@@ -2,19 +2,47 @@ package realtime
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/google/uuid"
 )
 
 // SendToUsers queues an event for every connected device of each user.
 // Users with no device connected get nothing; they fetch the current state
-// over HTTP when they next connect.
+// over HTTP when they next connect. Other instances' users, who never
+// connect here, get it through their home instance.
 func (hub *Hub) SendToUsers(userIDs []uuid.UUID, eventType string, data any) {
+	hub.mutex.Lock()
+	var away []uuid.UUID
+	for _, userID := range userIDs {
+		if state, found := hub.users[userID]; found {
+			hub.sendLocked(state, eventType, data)
+		} else {
+			away = append(away, userID)
+		}
+	}
+	remote := hub.remote
+	hub.mutex.Unlock()
+	if remote != nil && len(away) > 0 {
+		remote.Forward(away, eventType, data)
+	}
+}
+
+type federatedEventData struct {
+	// Domain is the instance the event comes from.
+	Domain string          `json:"domain"`
+	Type   string          `json:"type"`
+	Data   json.RawMessage `json:"data"`
+}
+
+// DeliverFederated hands an event from a server on origin to the devices
+// of local users, tagged with origin so they ask it, not this instance.
+func (hub *Hub) DeliverFederated(userIDs []uuid.UUID, origin, eventType string, data json.RawMessage) {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
 	for _, userID := range userIDs {
 		if state, found := hub.users[userID]; found {
-			hub.sendLocked(state, eventType, data)
+			hub.sendLocked(state, TypeFederatedEvent, federatedEventData{Domain: origin, Type: eventType, Data: data})
 		}
 	}
 }

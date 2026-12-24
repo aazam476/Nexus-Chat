@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,6 +21,8 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/auth/session"
 	sessionstore "github.com/aazam476/nexus-chat/apps/server/internal/auth/session/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/federation"
+	eventsstore "github.com/aazam476/nexus-chat/apps/server/internal/federationevents/store"
+	"github.com/aazam476/nexus-chat/apps/server/internal/platform/clock"
 )
 
 type devices struct {
@@ -61,17 +64,34 @@ func (h *hosting) Do(_ context.Context, domain string, request federation.Reques
 	}, nil
 }
 
+type instances struct {
+	recorded []eventsstore.RecordUserInstanceParams
+	err      error
+}
+
+func (i *instances) RecordUserInstance(_ context.Context, arg eventsstore.RecordUserInstanceParams) error {
+	i.recorded = append(i.recorded, arg)
+	return i.err
+}
+
 type proxyFixture struct {
-	proxy   *Proxy
-	hosting *hosting
-	devices *devices
-	device  uuid.UUID
+	proxy     *Proxy
+	hosting   *hosting
+	devices   *devices
+	instances *instances
+	device    uuid.UUID
+	user      uuid.UUID
 }
 
 func newProxyFixture() *proxyFixture {
 	userID, device := uuid.New(), uuid.New()
 	f := &proxyFixture{hosting: &hosting{}, device: device, devices: &devices{device: sessionstore.Session{ID: device, UserID: userID}}}
-	f.proxy = NewProxy(f.devices, localUsers{userID: {ID: userID, Username: "ada"}}, f.hosting, slog.New(slog.DiscardHandler))
+	f.instances = &instances{}
+	f.proxy = NewProxy(ProxyDependencies{
+		Authenticator: f.devices, Accounts: localUsers{userID: {ID: userID, Username: "ada"}}, Sender: f.hosting,
+		Instances: f.instances, Clock: clock.Fixed{Time: time.Now()}, Logger: slog.New(slog.DiscardHandler),
+	})
+	f.user = userID
 	return f
 }
 
@@ -103,6 +123,14 @@ func TestTheProxyRelaysADevicesRequestAsAnActRequest(t *testing.T) {
 	assert.JSONEq(t, `{"x":1}`, string(sent.Body))
 	route, raw, _ := strings.Cut(sent.Path, "?")
 	assert.Equal(t, "/act", route)
+	require.Len(t, f.instances.recorded, 1, "the user now follows other.example")
+	assert.Equal(t, f.user, f.instances.recorded[0].UserID)
+	assert.Equal(t, "other.example", f.instances.recorded[0].Domain)
+	f.instances.err = errors.New("database down")
+	f.serve(http.MethodGet, "/federated/other.example/api/v1/servers", "nxs_good", "")
+	assert.Len(t, f.instances.recorded, 1, "recorded at most hourly")
+	f.serve(http.MethodGet, "/federated/third.example/api/v1/servers", "nxs_good", "")
+	assert.Len(t, f.instances.recorded, 2)
 	query, err := url.ParseQuery(raw)
 	require.NoError(t, err)
 	assert.Equal(t, url.Values{

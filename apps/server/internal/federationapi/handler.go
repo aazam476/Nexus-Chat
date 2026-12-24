@@ -45,6 +45,8 @@ type Dependencies struct {
 	Identities  Identities
 	KeyPackages KeyPackages
 	Remote      Remote
+	Recipients  Recipients
+	Events      Events
 	Logger      *slog.Logger
 }
 
@@ -63,6 +65,7 @@ type callerKey struct{}
 func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
 	handler := &Handler{dependencies: dependencies, mux: http.NewServeMux(), api: api}
 	handler.mux.HandleFunc("POST "+Prefix+"/act", handler.act)
+	handler.mux.HandleFunc("POST "+Prefix+"/events", handler.events)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}", handler.profile)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}/identity", handler.identity)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/key-packages:claim", handler.claim)

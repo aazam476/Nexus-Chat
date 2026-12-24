@@ -159,3 +159,10 @@ sql:
       go:
         <<: *go-options
         out: internal/push/store
+  - engine: postgresql
+    schema: internal/platform/database/migrations
+    queries: internal/federationevents/store/queries.sql
+    gen:
+      go:
+        <<: *go-options
+        out: internal/federationevents/store

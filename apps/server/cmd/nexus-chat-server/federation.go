@@ -12,6 +12,8 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/config"
 	"github.com/aazam476/nexus-chat/apps/server/internal/federation"
 	"github.com/aazam476/nexus-chat/apps/server/internal/federationapi"
+	"github.com/aazam476/nexus-chat/apps/server/internal/federationevents"
+	eventsstore "github.com/aazam476/nexus-chat/apps/server/internal/federationevents/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/identities"
 	"github.com/aazam476/nexus-chat/apps/server/internal/instanceconfig"
 	instanceconfigstore "github.com/aazam476/nexus-chat/apps/server/internal/instanceconfig/store"
@@ -28,6 +30,8 @@ type federationParts struct {
 	client   *federation.Client
 	verifier *federation.Verifier
 	remote   *remoteusers.Service
+	// outbox carries events to other instances' users.
+	outbox *federationevents.Outbox
 	// keyPackages and identities serve this instance's users and other instances.
 	keyPackages *keypackages.Service
 	identities  *identities.Service
@@ -51,6 +55,7 @@ func (app *application) newFederation(configuration config.Config) (*federationP
 		client:   client,
 		verifier: federation.NewVerifier(directory, settings, system),
 		remote:   remoteusers.NewService(accountsstore.New(app.pool), client, system),
+		outbox:   federationevents.NewOutbox(eventsstore.New(app.pool), client, system, app.logger),
 	}, nil
 }
 
@@ -79,11 +84,15 @@ func federationHTTPClient(caFile string) (*http.Client, error) {
 func (app *application) federationAPI(api http.Handler) http.Handler {
 	return federationapi.NewHandler(federationapi.Dependencies{
 		Verifier: app.verifier, Users: accountsstore.New(app.pool), Identities: app.identities,
-		KeyPackages: app.keyPackages, Remote: app.remote, Logger: app.logger,
+		KeyPackages: app.keyPackages, Remote: app.remote, Recipients: eventsstore.New(app.pool), Events: app.hub,
+		Logger: app.logger,
 	}, api)
 }
 
 // federatedProxy relays devices' requests to servers on other instances.
 func (app *application) federatedProxy() http.Handler {
-	return federationapi.NewProxy(app.sessions, accountsstore.New(app.pool), app.client, app.logger)
+	return federationapi.NewProxy(federationapi.ProxyDependencies{
+		Authenticator: app.sessions, Accounts: accountsstore.New(app.pool), Sender: app.client,
+		Instances: eventsstore.New(app.pool), Clock: clock.System{}, Logger: app.logger,
+	})
 }

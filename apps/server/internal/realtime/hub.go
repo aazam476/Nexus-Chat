@@ -20,6 +20,21 @@ type Hub struct {
 	mutex    sync.Mutex
 	sessions map[uuid.UUID]*gatewaySession
 	users    map[uuid.UUID]*userState
+	// remote gets the events for users with no device connected here,
+	// for those of them who live on other instances; nil without federation.
+	remote Forwarder
+}
+
+// Forwarder passes events on to other instances' users; it must not block.
+type Forwarder interface {
+	Forward(userIDs []uuid.UUID, eventType string, data any)
+}
+
+// ForwardTo makes the hub pass events for users not connected here to forwarder.
+func (hub *Hub) ForwardTo(forwarder Forwarder) {
+	hub.mutex.Lock()
+	defer hub.mutex.Unlock()
+	hub.remote = forwarder
 }
 
 // userState is what the hub knows about a user with at least one session.
