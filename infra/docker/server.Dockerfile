@@ -21,7 +21,7 @@ RUN pnpm --filter @nexus-chat/api-client build && pnpm --filter @nexus-chat/clie
 
 # The build stage runs on the build machine's own architecture and
 # cross-compiles, which is much faster than emulating arm64.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src

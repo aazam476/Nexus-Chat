@@ -11,7 +11,7 @@ Dependabot proposes updates weekly.
 | `github.com/jackc/pgx/v5`     | v5.12.0 | MIT     | PostgreSQL driver and connection pool required by the spec; fastest maintained Go driver |
 | `github.com/pressly/goose/v3` | v3.29.0 | MIT     | Migrations embedded in the binary and applied on start, as the spec requires             |
 
-| `golang.org/x/crypto` | v0.58.0 | BSD-3-Clause | Argon2id password hashing (`argon2`), from the Go project |
+| `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | Argon2id password hashing (`argon2`), from the Go project |
 | `golang.org/x/time` | v0.16.0 | BSD-3-Clause | Token-bucket rate limiting (`rate`), from the Go project |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | UUIDv7 identifiers; also the UUID type used by the generated API code |
 | `github.com/oapi-codegen/runtime` | v1.8.0 | Apache-2.0 | Small runtime support library required by the code `oapi-codegen` generates |
@@ -19,8 +19,8 @@ Dependabot proposes updates weekly.
 | `golang.org/x/oauth2` | v0.37.0 | BSD-3-Clause | Authorization code exchange with PKCE for provider sign-in, from the Go project |
 | `github.com/coder/websocket` | v1.8.15 | ISC | The WebSocket gateway ([ADR 0012](adr/0012-websocket-and-realtime-state.md)); `context`-based, no dependencies |
 | `golang.org/x/image` | v0.47.0 | BSD-3-Clause | WebP decoding and high-quality resizing of profile pictures, from the Go project |
-| `golang.org/x/sync` | v0.24.0 | BSD-3-Clause | A weighted semaphore that bounds how many uploaded pictures are decoded at once |
-| `golang.org/x/net` | v0.61.0 | BSD-3-Clause | The HTML tokenizer (`html`) that reads a page's title and Open Graph tags for the link preview proxy, from the Go project |
+| `golang.org/x/sync` | v0.25.0 | BSD-3-Clause | A weighted semaphore that bounds how many uploaded pictures are decoded at once |
+| `golang.org/x/net` | v0.64.0 | BSD-3-Clause | The HTML tokenizer (`html`) that reads a page's title and Open Graph tags for the link preview proxy, from the Go project |
 | `github.com/pquerna/otp` | v1.5.0 | Apache-2.0 | TOTP (RFC 6238) enrollment URIs and code checks for two-factor login |
 | `github.com/go-webauthn/webauthn` | v0.18.2 | BSD-3-Clause | WebAuthn ceremonies for passkeys and security keys; the maintained Go implementation, verifies attestation and assertions |
 | `github.com/SherClockHolmes/webpush-go` | v1.4.0 | MIT | Web Push (RFC 8030) with payload encryption (RFC 8291) and VAPID (RFC 8292) for browser and UnifiedPush notifications |
@@ -41,7 +41,7 @@ Their own dependencies (`pgpassfile`, `pgservicefile`, `puddle`,
 | Image                               | Pinned version                     | Why                                                               |
 | ----------------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
 | `gcr.io/distroless/static-debian13` | by digest                          | Base of our images ([ADR 0015](adr/0015-container-deployment.md)) |
-| `golang`                            | 1.27.4-trixie, by digest           | Build stage only                                                  |
+| `golang`                            | 1.27.5-trixie, by digest           | Build stage only                                                  |
 | `postgres`                          | 18.6-alpine, by digest             | The database the spec requires                                    |
 | `livekit/livekit-server`            | v1.13.11, by digest                | SFU and built-in TURN (spec §2)                                   |
 | `coturn/coturn`                     | 4.18.0, by digest                  | TURN for P2P mode (`--profile p2p`)                               |
@@ -102,7 +102,7 @@ compatible native modules), so the app builds on iOS, Android and the web.
 | `@livekit/react-native-webrtc`                                                               | 150.2.0                        | MIT        | The native WebRTC stack under it: microphone, camera, screen and the video view on iOS and Android                                                                                                                                                            |
 | `@livekit/react-native-expo-plugin`                                                          | 1.2.0                          | Apache-2.0 | Expo config plugin that sets up LiveKit's native SDK, and Android's screen-share foreground service                                                                                                                                                           |
 | `@config-plugins/react-native-webrtc`                                                        | 15.0.2                         | MIT        | Expo config plugin for WebRTC's camera and microphone permissions                                                                                                                                                                                             |
-| `fflate`                                                                                     | 0.8.2                          | MIT        | Reads Slack and Mattermost export ZIPs on the device for imports (ADR 0018); small and dependency-free                                                                                                                                                        |
+| `fflate`                                                                                     | 0.8.4                          | MIT        | Reads Slack and Mattermost export ZIPs on the device for imports (ADR 0018); small and dependency-free                                                                                                                                                        |
 | `fast-check` (dev)                                                                           | 4.10.2                         | MIT        | Property-based tests for the Markdown parser and message payloads (spec §7.1)                                                                                                                                                                                 |
 | `expo`, `expo-router`, `expo-constants`, `expo-linking`, `expo-status-bar`, `expo-system-ui` | 58.0.x                         | MIT        | The app framework and file-based navigation the spec names (spec §2)                                                                                                                                                                                          |
 | `react`, `react-dom`, `react-native`, `react-native-web`                                     | 19.3.0, 19.3.0, 0.88.1, 0.21.4 | MIT        | React Native, and its web renderer for the web build                                                                                                                                                                                                          |
@@ -182,10 +182,16 @@ ships the fix.
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `js-yaml` 4.x → 4.3.2                                     | Three high-severity CPU-exhaustion advisories, reached through `@hey-api/openapi-ts` |
 | `eslint-plugin-tsdoc` → `@typescript-eslint/utils` 8.72.1 | The plugin pins a version that predates TypeScript 6 support                         |
+| `cross-spawn` 7.x → 7.1.2                                 | Critical command-injection advisory (Windows), reached through Expo's CLI            |
+| `ws` 7.x → 7.5.16, 8.x → 8.23.4                           | High-severity memory-exhaustion advisory, reached through Expo's CLI and Metro       |
+| `parse5` 7.x → 8.1.1                                      | High-severity advisory, reached through jsdom for Jest; 8 is the first fixed major   |
+| `tar` < 8.0.2 → 8.2.0                                     | High-severity extraction advisories, reached through the license checker's pacote    |
 
-Known, not yet fixed (development tools only, below the `high` audit
-threshold): `deepmerge` (low, via Jest), `glob` and `minimatch` (moderate, via
-Jest and ESLint). None of them ships in an app or image.
+Known, not yet fixed (build and development tools only, below the `high`
+audit threshold): `node-forge` (low, via Expo config plugins at build time),
+`glob`, `minimatch`, `terser`, `semver`, `qs` and `postcss-selector-parser`
+(moderate, via Jest, ESLint, Expo, Stryker, `@hey-api/openapi-ts` and the
+license checker). None of them ships in an app or image.
 
 ## Allowed licenses
 

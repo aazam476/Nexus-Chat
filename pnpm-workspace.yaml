@@ -16,6 +16,8 @@ allowBuilds:
 
 # Security overrides for transitive dependencies, removed once the parent
 # package ships the fix itself (see docs/dependencies.md).
+minimumReleaseAgeExclude:
+  - tar@8.2.0
 overrides:
   # High-severity CPU-exhaustion advisories in js-yaml < 4.3.2, reached
   # through @hey-api/openapi-ts. Same major version, so no API change.
@@ -24,5 +26,15 @@ overrides:
   # TypeScript 6 support. Use the same version as the rest of the lint
   # toolchain (same major version).
   "eslint-plugin-tsdoc>@typescript-eslint/utils": 8.72.1
+  # Advisories published in December 2026 for tools used only to build
+  # and test: cross-spawn (Expo's CLI), ws (Expo's CLI and Metro), parse5
+  # (jsdom, for Jest) and tar (pacote and node-gyp, for the license check).
+  # cross-spawn and ws stay on their major version. parse5 and tar have no
+  # fix before 8, which is ESM-only; Node loads it through require.
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.2
+  "ws@>=7.0.0 <7.5.14": 7.5.16
+  "ws@>=8.0.0 <8.23.0": 8.23.4
+  "parse5@>=7.0.0 <8.1.1": 8.1.1
+  "tar@<8.0.2": 8.2.0
 patchedDependencies:
   ts-mls@1.6.4: patches/ts-mls@1.6.4.patch
