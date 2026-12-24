@@ -6,6 +6,7 @@
  */
 import type { FrameCrypto } from "./frameKeys";
 import type { LocalMedia, RemoteTrack, Source } from "./media";
+import { PeerQuality, type Quality } from "./quality";
 
 /** A signalling message between two peers, relayed by the gateway. */
 export interface PeerSignal {
@@ -36,12 +37,14 @@ export class MeshPeer {
   private readonly senders = new Map<Source, RTCRtpSender>();
   private readonly received = new Map<string, { track: MediaStreamTrack; streamId: string }>();
   private remoteSources: Record<string, Source> = {};
+  private readonly meter: PeerQuality;
 
   constructor(
     private readonly connection: RTCPeerConnection,
     readonly userId: string,
     private readonly context: PeerContext,
   ) {
+    this.meter = new PeerQuality(connection);
     connection.onnegotiationneeded = () => {
       void this.offer();
     };
@@ -62,6 +65,11 @@ export class MeshPeer {
   /** The polite side gives way when both offer at once: the one with the larger user ID. */
   private get polite(): boolean {
     return this.context.selfId > this.userId;
+  }
+
+  /** How well this peer's media gets through since the last measurement. */
+  measure(): Promise<Quality> {
+    return this.meter.measure();
   }
 
   /** The tracks this peer sends, once it said what each carries. */

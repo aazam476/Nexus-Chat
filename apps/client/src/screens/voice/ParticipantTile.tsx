@@ -6,6 +6,7 @@ import { View, type ViewStyle } from "react-native";
 
 import { isolate } from "../../i18n/bidi";
 import { VideoView } from "../../platform/mediaView";
+import type { Quality } from "../../voice/quality";
 
 /** Props of {@link ParticipantTile}. */
 export interface ParticipantTileProps {
@@ -19,11 +20,17 @@ export interface ParticipantTileProps {
   onVolume?: (volume: number) => void;
   /** Moderator actions, shown under the tile. */
   actions?: ReactNode;
+  /** How well their media gets through, once measured. */
+  quality?: Quality | undefined;
 }
 
 /** What a participant's state is, in words, so it never rests on an icon or color alone. */
-export function participantStatus(participant: VoiceParticipant, t: (key: string) => string): string[] {
-  const words: string[] = [];
+export function participantStatus(
+  participant: VoiceParticipant,
+  t: (key: string) => string,
+  quality: Quality = "good",
+): string[] {
+  const words: string[] = quality === "good" ? [] : [t(`voice.quality.${quality}`)];
   if (participant.serverDeaf) {
     words.push(t("voice.serverDeafened"));
   } else if (participant.selfDeaf) {
@@ -99,10 +106,10 @@ function useTileStyle(speaking: boolean): ViewStyle {
 
 /** One person in a call: their video or avatar, their name and state, and a ring while they speak. */
 export function ParticipantTile(props: ParticipantTileProps): ReactNode {
-  const { participant, name, isSelf, speaking, camera, volume, onVolume, actions } = props;
+  const { participant, name, isSelf, speaking, camera, volume, onVolume, actions, quality } = props;
   const { t } = useTranslation();
   const style = useTileStyle(speaking);
-  const status = participantStatus(participant, t);
+  const status = participantStatus(participant, t, quality);
   const label = isSelf ? t("voice.you", { name: isolate(name) }) : isolate(name);
   return (
     <View

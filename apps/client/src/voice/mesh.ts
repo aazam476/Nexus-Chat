@@ -8,6 +8,7 @@ import type { CallKey } from "@nexus-chat/crypto";
 import type { FrameCrypto } from "./frameKeys";
 import type { LocalMedia, MediaTransport, Source, TransportEvents } from "./media";
 import { MeshPeer, type PeerSignal } from "./meshPeer";
+import type { Quality } from "./quality";
 
 /** What a mesh needs around it. */
 export interface MeshOptions {
@@ -47,16 +48,37 @@ export function turnServers(
   ];
 }
 
+/** How often a P2P call measures its connections. */
+export const measureEveryMs = 3000;
+
 /** A P2P call's media. */
 export class MeshTransport implements MediaTransport {
   private readonly peers = new Map<string, MeshPeer>();
   private readonly streams = new Map<Source, MediaStream>();
   private media: LocalMedia = {};
+  private readonly measured = new Map<string, Quality>();
+  private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly options: MeshOptions) {}
 
   connect(): Promise<void> {
+    this.timer = setInterval(() => {
+      void this.measure();
+    }, measureEveryMs);
     return Promise.resolve();
+  }
+
+  /** Measures every peer and reports the ones whose quality changed. */
+  async measure(): Promise<void> {
+    await Promise.all(
+      [...this.peers.values()].map(async (peer) => {
+        const quality = await peer.measure();
+        if (this.measured.get(peer.userId) !== quality && this.peers.get(peer.userId) === peer) {
+          this.measured.set(peer.userId, quality);
+          this.options.events.quality(peer.userId, quality);
+        }
+      }),
+    );
   }
 
   setKey(key: CallKey): Promise<void> {
@@ -88,6 +110,7 @@ export class MeshTransport implements MediaTransport {
   }
 
   close(): void {
+    clearInterval(this.timer);
     for (const peer of this.peers.values()) {
       peer.close();
     }

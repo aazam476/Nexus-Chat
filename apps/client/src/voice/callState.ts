@@ -12,6 +12,7 @@ import type { VoiceSignal } from "../realtime/gatewayClient";
 import { VoiceError, type VoiceApi } from "./api";
 import type { Devices } from "./localTracks";
 import type { LocalMedia, MediaTransport, RemoteTrack, TransportEvents } from "./media";
+import type { Quality } from "./quality";
 import type { CallPlace } from "./room";
 
 /** Where calls get their keys: the messenger. */
@@ -54,6 +55,8 @@ export interface CallState {
   tracks: RemoteTrack[];
   local: LocalMedia;
   status: "connecting" | "connected" | "reconnecting" | "failed";
+  /** Each participant's connection, once measured; this device's own under its user ID. */
+  quality: Readonly<Record<string, Quality>>;
   /** The error code of the last thing that went wrong, such as "call_full". */
   problem?: string;
 }
@@ -67,6 +70,22 @@ export const nobody: VoicePermissions = {
   deafen: false,
   move: false,
 };
+
+/** A call as it starts: connecting, with nothing sent or received yet. */
+export function startingState(place: CallPlace, room: string): CallState {
+  const self = { mute: false, deaf: false, video: false, screen: false };
+  return {
+    place,
+    room,
+    participants: [],
+    may: nobody,
+    self,
+    tracks: [],
+    local: {},
+    status: "connecting",
+    quality: {},
+  };
+}
 
 /** The error code the screens show for something that went wrong. */
 export function problemOf(error: unknown): string {

@@ -4,6 +4,8 @@
  */
 import type { CallKey } from "@nexus-chat/crypto";
 
+import type { Quality } from "./quality";
+
 /** What a track carries. */
 export type Source = "microphone" | "camera" | "screen" | "screenAudio";
 
@@ -23,6 +25,8 @@ export interface TransportEvents {
   tracks: (tracks: RemoteTrack[]) => void;
   /** The media of a participant could not be connected, or was lost. */
   failed: (userId: string | undefined) => void;
+  /** How well a participant's media gets through, whenever that changes. */
+  quality: (userId: string, quality: Quality) => void;
 }
 
 /** One way of carrying a call's media. */

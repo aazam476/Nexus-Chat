@@ -20,13 +20,13 @@ async function openAdmin(page: Page): Promise<void> {
   await page.getByTestId("go-admin").click();
 }
 
-/** On the Admin panel, sets how calls connect: 0 is Auto, 1 always through the server. */
-async function setVoiceMode(page: Page, option: 0 | 1): Promise<void> {
+/** On the Admin panel, sets how calls connect: 0 is Auto, 1 always through the server, 2 always direct. */
+async function setVoiceMode(page: Page, option: 0 | 1 | 2): Promise<void> {
   await shown(page, `voice-mode-${String(option)}`).click();
   await expect(shown(page, `voice-mode-${String(option)}`)).toHaveText(/^✓/);
 }
 
-test("two people call each other, end to end encrypted, across a transport change", async ({ browser }) => {
+test("two people call each other, end to end encrypted, in every voice mode", async ({ browser }) => {
   test.setTimeout(300_000);
   const contexts = await Promise.all([browser.newContext(), browser.newContext(), browser.newContext()]);
   const [pia, kai, admin] = await Promise.all(contexts.map((context) => context.newPage()));
@@ -53,6 +53,17 @@ test("two people call each other, end to end encrypted, across a transport chang
 
   await shown(kai, "call-leave").click();
   await expect(shown(kai, "call-join")).toBeVisible();
+  await shown(pia, "call-leave").click();
+  await expect(shown(pia, "call-join")).toBeVisible();
+
+  // Always direct: a new call goes peer to peer whatever its size.
+  await setVoiceMode(admin, 2);
+  await joinConversationCall(kai);
+  await joinConversationCall(pia);
+  await expectCarried(kai, "directly between you");
+  await shown(kai, "call-camera").click();
+  await expectCameraOf(pia, accounts.kai.displayName);
+  await shown(kai, "call-leave").click();
   await shown(pia, "call-leave").click();
   await setVoiceMode(admin, 0);
   await Promise.all(contexts.map((context) => context.close()));

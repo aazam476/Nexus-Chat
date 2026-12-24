@@ -3,10 +3,18 @@
  * call key (see frameKeys.ts): LiveKit's own E2EE worker seals every frame
  * before it leaves this device.
  */
-import { BaseKeyProvider, createKeyMaterialFromString, Room, RoomEvent, Track } from "livekit-client";
+import {
+  BaseKeyProvider,
+  ConnectionQuality,
+  createKeyMaterialFromString,
+  Room,
+  RoomEvent,
+  Track,
+} from "livekit-client";
 
 import { keyProviderOptions } from "./frameKeys";
 import type { RemoteTrack, Source, TransportEvents } from "./media";
+import type { Quality } from "./quality";
 import type { SfuRoom } from "./sfu";
 
 /** Gives LiveKit the call key of each epoch, in its keyring slot. */
@@ -45,6 +53,14 @@ function remoteTracks(room: Room): RemoteTrack[] {
   return out;
 }
 
+const qualities: Record<ConnectionQuality, Quality> = {
+  [ConnectionQuality.Excellent]: "good",
+  [ConnectionQuality.Good]: "good",
+  [ConnectionQuality.Poor]: "poor",
+  [ConnectionQuality.Lost]: "lost",
+  [ConnectionQuality.Unknown]: "good",
+};
+
 /** A LiveKit room that reports its tracks through `events`; `worker` is LiveKit's E2EE worker. */
 export function liveKitRoom(events: TransportEvents, worker: Worker): SfuRoom {
   const keyProvider = new CallKeyProvider();
@@ -57,6 +73,9 @@ export function liveKitRoom(events: TransportEvents, worker: Worker): SfuRoom {
     .on(RoomEvent.TrackSubscribed, changed)
     .on(RoomEvent.TrackUnsubscribed, changed)
     .on(RoomEvent.ParticipantDisconnected, changed)
+    .on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+      events.quality(participant.identity, qualities[quality]);
+    })
     .on(RoomEvent.Disconnected, () => {
       if (!leaving) {
         events.failed(undefined);

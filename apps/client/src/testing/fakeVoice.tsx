@@ -61,6 +61,7 @@ export function liveCall(change: Partial<CallState> = {}): CallState {
     ],
     local: { camera: new FakeTrack("video") as unknown as MediaStreamTrack },
     status: "connected",
+    quality: { grace: "poor", sam: "lost" },
     ...change,
   };
 }

@@ -124,6 +124,7 @@ function LiveTile(
       isSelf={isSelf}
       speaking={speaking}
       camera={camera}
+      quality={call.quality[participant.userId]}
       volume={voice.volumes.get(participant.userId) ?? 1}
       onVolume={(volume) => {
         voice.setVolume(participant.userId, volume);

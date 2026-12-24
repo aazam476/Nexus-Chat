@@ -1023,6 +1023,10 @@
     "serverDeafened": "Deafened by a moderator",
     "cameraOn": "Camera on",
     "sharing": "Sharing their screen",
+    "quality": {
+      "poor": "Weak connection",
+      "lost": "Connection lost"
+    },
     "cameraOf": "{{name}}'s camera",
     "screenOf": "{{name}}'s screen",
     "quieter": "Quieter",

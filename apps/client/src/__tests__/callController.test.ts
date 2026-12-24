@@ -76,6 +76,22 @@ describe("a call", () => {
     expect(controller.current?.tracks).toEqual([]);
   });
 
+  it("shows each participant's connection quality from the transport in use", async () => {
+    const { world, controller } = started();
+    await controller.join(place);
+    const [mesh] = world.transports;
+    expect(controller.current?.quality).toEqual({});
+
+    mesh?.events.quality("grace", "poor");
+    mesh?.events.quality("sam", "good");
+    world.rejoinSession = sessionWith([participant("ada", 1)], "sfu");
+    controller.event(event("voice_transport", { room, transport: "sfu" }));
+    await settle();
+    mesh?.events.quality("grace", "lost");
+
+    expect(controller.current?.quality).toEqual({ grace: "poor", sam: "good" });
+  });
+
   it("has the longest-present participant refresh the key when someone leaves, and follows new epochs", async () => {
     const { world, controller } = started();
     world.session = sessionWith([participant("ada", 1), participant("grace", 2), participant("sam", 3)]);

@@ -10,7 +10,7 @@ import type { VoiceParticipant, VoiceRoom, VoiceSelfState, VoiceSession } from "
 
 import type { GatewayEvent } from "../realtime/gatewayClient";
 import { VoiceError } from "./api";
-import { nobody, problemOf, type CallDependencies, type CallState } from "./callState";
+import { problemOf, startingState, type CallDependencies, type CallState } from "./callState";
 import { LocalTracks, type DeviceChoice } from "./localTracks";
 import type { MediaTransport, RemoteTrack, TransportEvents } from "./media";
 import { groupOf, roomName, type CallPlace } from "./room";
@@ -39,18 +39,8 @@ export class CallController {
   /** Joins the call in `place`, leaving any other call on this device. */
   async join(place: CallPlace): Promise<void> {
     this.disconnect();
-    const self = { mute: false, deaf: false, video: false, screen: false };
     const room = roomName(place);
-    this.state = {
-      place,
-      room,
-      participants: [],
-      may: nobody,
-      self,
-      tracks: [],
-      local: {},
-      status: "connecting",
-    };
+    this.state = startingState(place, room);
     this.emit();
     this.stopKeys = this.dependencies.keys.subscribe((conversationId) => {
       if (conversationId === groupOf(place)) {
@@ -173,6 +163,11 @@ export class CallController {
       failed: (userId) => {
         if (userId === undefined && inUse()) {
           void this.reconnect();
+        }
+      },
+      quality: (userId, quality) => {
+        if (inUse()) {
+          this.update({ quality: { ...this.required().quality, [userId]: quality } });
         }
       },
     };

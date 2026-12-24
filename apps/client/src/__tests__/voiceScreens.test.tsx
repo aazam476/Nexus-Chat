@@ -75,8 +75,10 @@ describe("a call's panel", () => {
     );
     expect(screen.getByText("This call is full.")).toBeOnTheScreen();
     expect(screen.getByText(isolate("Ada") + " (you)".replace("(you)", "(you)"))).toBeOnTheScreen();
-    expect(screen.getByText("Muted · Sharing their screen")).toBeOnTheScreen();
-    expect(screen.getByText("Deafened by a moderator · Muted by a moderator")).toBeOnTheScreen();
+    expect(screen.getByText("Weak connection · Muted · Sharing their screen")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Connection lost · Deafened by a moderator · Muted by a moderator"),
+    ).toBeOnTheScreen();
     expect(screen.getByText("Volume 50%")).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId("call-mute"));

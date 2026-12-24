@@ -4,6 +4,7 @@
  * tracks each side sends. Connect two with `link`, then pass descriptions
  * and candidates between them as the gateway would.
  */
+import type { WorkerLike } from "../voice/frameKeys";
 let nextId = 0;
 
 /** A fake MediaStreamTrack. */
@@ -64,9 +65,15 @@ export class FakeConnection {
     null;
   ontrack: ((event: unknown) => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
+  /** What getStats reports, as WebRTC's stats entries. */
+  stats: { type: string; [key: string]: unknown }[] = [];
   private readonly seen = new Map<string, { track: FakeTrack; stream: FakeStream }>();
 
   constructor(readonly configuration: RTCConfiguration) {}
+
+  getStats(): Promise<Map<string, unknown>> {
+    return Promise.resolve(new Map(this.stats.map((entry, index) => [String(index), entry])));
+  }
 
   addTrack(track: FakeTrack, stream: FakeStream): FakeSender {
     const sender = new FakeSender(track, stream.id);
@@ -150,5 +157,19 @@ export class FakeConnection {
 export async function settle(): Promise<void> {
   for (let round = 0; round < 10; round++) {
     await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+/** A frame-encryption worker that keeps what it was sent. */
+export class FakeWorker implements WorkerLike {
+  readonly messages: { kind: string; data: Record<string, unknown> }[] = [];
+  terminated = false;
+
+  postMessage(message: unknown): void {
+    this.messages.push(message as { kind: string; data: Record<string, unknown> });
+  }
+
+  terminate(): void {
+    this.terminated = true;
   }
 }

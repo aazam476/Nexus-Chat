@@ -1,26 +1,14 @@
-import { FrameCrypto, type WorkerLike } from "../voice/frameKeys";
+import { FrameCrypto } from "../voice/frameKeys";
 import type { RemoteTrack } from "../voice/media";
 import { isPeerSignal, MeshTransport, turnServers } from "../voice/mesh";
-import { FakeConnection, FakeStream, FakeTrack, settle } from "../testing/fakeWebRtc";
-
-class FakeWorker implements WorkerLike {
-  readonly messages: { kind: string; data: Record<string, unknown> }[] = [];
-  terminated = false;
-
-  postMessage(message: unknown): void {
-    this.messages.push(message as { kind: string; data: Record<string, unknown> });
-  }
-
-  terminate(): void {
-    this.terminated = true;
-  }
-}
+import { FakeConnection, FakeStream, FakeTrack, FakeWorker, settle } from "../testing/fakeWebRtc";
 
 interface Side {
   mesh: MeshTransport;
   connections: FakeConnection[];
   tracks: RemoteTrack[];
   failed: (string | undefined)[];
+  qualities: [string, string][];
   worker: FakeWorker;
 }
 
@@ -43,6 +31,7 @@ function side(
     connections: [],
     tracks: [],
     failed: [],
+    qualities: [],
     worker,
   };
   result.mesh = new MeshTransport({
@@ -54,6 +43,7 @@ function side(
         result.tracks = tracks;
       },
       failed: (userId) => result.failed.push(userId),
+      quality: (userId, quality) => result.qualities.push([userId, quality]),
     },
     sendSignal: (to, data) => {
       deliver(selfId, to, JSON.parse(JSON.stringify(data)) as unknown);
@@ -119,6 +109,8 @@ describe("a P2P call", () => {
     });
     expect(ada.connections[0]?.configuration.iceServers).toHaveLength(1);
     expect(ada.worker.messages.map((message) => message.kind)).toEqual(["init", "enable"]);
+    ada.mesh.close();
+    grace.mesh.close();
   });
 
   it("adds, replaces and removes tracks, and both offering at once still connects", async () => {
