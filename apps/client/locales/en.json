@@ -1090,5 +1090,17 @@
       "not_found": "This call is gone.",
       "other": "Something went wrong with the call. Try again."
     }
+  },
+  "sharePicker": {
+    "title": "Share your screen",
+    "intro": "Choose a whole screen or one window. Everyone in the call will see it, end-to-end encrypted.",
+    "screens": "Screens",
+    "windows": "Windows",
+    "soundOn": "Share its sound too",
+    "soundOff": "Don’t share its sound",
+    "soundShared": "Its sound will be shared.",
+    "soundNotShared": "Its sound will not be shared.",
+    "none": "There is nothing to share. On macOS, allow Nexus Chat to record the screen in System Settings, under Privacy & Security, Screen Recording.",
+    "cancel": "Cancel"
   }
 }

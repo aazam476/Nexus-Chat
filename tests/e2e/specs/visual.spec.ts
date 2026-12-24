@@ -17,6 +17,7 @@ import { serverId, voiceChannelId } from "../src/fakeServers.js";
 import { matrixRooms } from "../src/imports.js";
 import { expectSoundLayout } from "../src/layout.js";
 import { sendMessage, shown, writeDownRecoveryPhrase } from "../src/messaging.js";
+import { openSharePicker } from "../src/sharePicker.js";
 import { field } from "../src/screens.js";
 
 const snapshots = env.NEXUS_VISUAL_SNAPSHOTS === "1";
@@ -257,6 +258,7 @@ const screens: Screen[] = [
     instance: { messaging: true },
     open: openConversation,
   },
+  { name: "share-picker", open: openSharePicker },
   {
     name: "search",
     instance: { messaging: true },

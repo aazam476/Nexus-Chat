@@ -1,7 +1,7 @@
 /**
  * The desktop app (spec §7.2) against the instance the web test set up:
- * pick the instance, log in, and confirm the page cannot reach Node.js or
- * leave the app. Needs `pnpm --filter @nexus-chat/desktop build` and the
+ * pick the instance, log in, confirm the page cannot reach Node.js or
+ * leave the app, and share a screen through the app's own picker. Needs `pnpm --filter @nexus-chat/desktop build` and the
  * client's web build first.
  */
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -50,6 +50,45 @@ test("picks the instance and logs in", async () => {
 
   await logIn(appWindow, accounts.member);
   expect(appWindow.url()).toBe("app://nexus-chat/home");
+});
+
+/** Starts sharing a screen from the page; resolves with the number of video tracks, or the error's name. */
+function startSharing(page: Page): Promise<number | string> {
+  return page.evaluate(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const tracks = stream.getVideoTracks().length;
+      for (const track of stream.getTracks()) {
+        track.stop();
+      }
+      return tracks;
+    } catch (error) {
+      return error instanceof Error ? error.name : "error";
+    }
+  });
+}
+
+test("shares a screen the user picks in the app's own picker", async () => {
+  const sharing = startSharing(appWindow);
+  await expect(appWindow.getByRole("heading", { name: "Share your screen" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(appWindow.getByRole("heading", { name: "Screens" })).toBeVisible();
+  await expectAccessible(appWindow);
+  await appWindow
+    .getByTestId(/^share-source-screen:/)
+    .first()
+    .click();
+  expect(await sharing).toBe(1);
+  await expect(appWindow.getByRole("heading", { name: "Share your screen" })).toHaveCount(0);
+  await expect(appWindow.getByTestId("presence")).toBeVisible(); // the app is back as it was
+  expect(appWindow.url()).toBe("app://nexus-chat/home");
+});
+
+test("shares nothing when the picker is cancelled", async () => {
+  const sharing = startSharing(appWindow);
+  await appWindow.getByTestId("share-cancel").click({ timeout: 30_000 });
+  expect(await sharing).not.toBe(1);
 });
 
 test("the page has no Node.js and cannot navigate away", async () => {

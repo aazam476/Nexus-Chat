@@ -652,6 +652,14 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   under their privacy settings. The two-instance suite runs both
   instances, with browsers on each.
 
+- Desktop calls (M11): the shell grants the microphone, camera,
+  notifications and screen capture to the app's own pages only, and
+  refuses every other request. Sharing a screen opens the app's own
+  picker, with screens first, then windows, a picture of each, and the
+  window's sound on offer where the OS can capture it (Windows, and macOS
+  13 or later). The release gate's desktop test shares a screen through
+  the picker and cancels it.
+
 ## Known issues
 
 - Phone calls are built but have not run on a phone: there is no device or

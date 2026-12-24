@@ -1,13 +1,36 @@
 /**
  * The desktop app (spec §2): a window around the bundled web build, served
  * from the `app://nexus-chat` origin so that the browser APIs the app needs
- * (WebCrypto, IndexedDB) treat it as a secure context. Native features
- * (screen picker, tray, push-to-talk) arrive in milestone M11.
+ * (WebCrypto, IndexedDB) treat it as a secure context, with the desktop's
+ * own features: the screen and window picker, the tray and push to talk.
  */
-import { app, BrowserWindow, ipcMain, net, protocol, safeStorage, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  ipcMain,
+  net,
+  protocol,
+  safeStorage,
+  session,
+  shell,
+  webContents,
+  type WebContents,
+} from "electron";
+import { randomUUID } from "node:crypto";
+import { release } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import {
+  captureAnswer,
+  describeSources,
+  offeredSources,
+  once,
+  permissionAllowed,
+  systemAudioAvailable,
+  type CaptureSource,
+} from "./capture";
 import { appOrigin, contentTypeFor, fileFor } from "./files";
 import { protectKey, unprotectKey } from "./keyProtection";
 import { fetchPreviewResource } from "./previews";
@@ -139,12 +162,62 @@ function handlePreviews(): void {
   });
 }
 
-void app.whenReady().then(() => {
-  // No page may use the camera, microphone or notifications until the
-  // features that need them ask the user (M8, M9).
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => {
-    callback(false);
+/** Asks the app's page which source to share; undefined when it cannot or the user cancels. */
+function askForSource(contents: WebContents, sources: CaptureSource[], audio: boolean): Promise<unknown> {
+  const requestId = randomUUID();
+  return new Promise((resolve) => {
+    const answer = (event: Electron.IpcMainEvent, answered: unknown, choice: unknown): void => {
+      if (event.sender === contents && answered === requestId) {
+        ipcMain.removeListener("source-chosen", answer);
+        resolve(choice);
+      }
+    };
+    ipcMain.on("source-chosen", answer);
+    contents.once("destroyed", () => {
+      ipcMain.removeListener("source-chosen", answer);
+      resolve(undefined);
+    });
+    contents.send("choose-source", requestId, sources, audio);
   });
+}
+
+/**
+ * Permissions (capture.ts) and screen sharing: getDisplayMedia from an app
+ * page shows the app's own picker with the screens and windows the OS
+ * offers, and shares what the user picks.
+ */
+function handleCapture(): void {
+  const { defaultSession } = session;
+  defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const mediaTypes = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
+    callback(permissionAllowed(permission, details.requestingUrl || contents.getURL(), mediaTypes));
+  });
+  defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
+    permissionAllowed(permission, requestingOrigin),
+  );
+  const audio = systemAudioAvailable(process.platform, release());
+  defaultSession.setDisplayMediaRequestHandler((request, reply) => {
+    const callback = once(reply); // Electron throws on a second answer, e.g. after the window closed
+    const contents = request.frame === null ? undefined : webContents.fromFrame(request.frame);
+    if (contents === undefined || !isAppAddress(request.frame?.url ?? "")) {
+      callback({});
+      return;
+    }
+    const get = () =>
+      desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 180 } });
+    void offeredSources(get, (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)))
+      .then(async (sources) => {
+        const choice = await askForSource(contents, describeSources(sources), audio);
+        callback(captureAnswer(sources, choice, audio));
+      })
+      .catch(() => {
+        callback({});
+      });
+  });
+}
+
+void app.whenReady().then(() => {
+  handleCapture();
   serveWebBuild();
   handleProviderSignIn();
   handleKeyProtection();

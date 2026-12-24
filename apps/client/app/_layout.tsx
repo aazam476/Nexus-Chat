@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ConnectionProvider } from "../src/connection/ConnectionContext";
 import { createI18n } from "../src/i18n/i18n";
+import { DesktopSourcePicker } from "../src/desktop/SourcePicker";
 import { MessagingProvider } from "../src/messaging/MessagingContext";
 import { OtherInstancesKeeper } from "../src/screens/conversations/OtherInstances";
 import { GatewayProvider } from "../src/realtime/GatewayContext";
@@ -34,7 +35,9 @@ export default function RootLayout(): ReactNode {
                   <VoiceProvider>
                     <StatusBar style="auto" />
                     <OtherInstancesKeeper />
-                    <Stack screenOptions={{ headerShown: false }} />
+                    <DesktopSourcePicker>
+                      <Stack screenOptions={{ headerShown: false }} />
+                    </DesktopSourcePicker>
                   </VoiceProvider>
                 </MessagingProvider>
               </GatewayProvider>

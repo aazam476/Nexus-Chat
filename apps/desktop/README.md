@@ -1,8 +1,8 @@
 # Nexus Chat desktop
 
 The Nexus Chat app for Windows, macOS and Linux: the client's web build in
-an Electron window. Desktop features (screen picker, tray, push-to-talk,
-`safeStorage`, packaging and updates) arrive in milestone M11.
+an Electron window, with its own screen picker for calls. The tray, global
+push-to-talk and packaging arrive later in milestone M11.
 
 ## Run it
 
@@ -23,10 +23,15 @@ pnpm --filter @nexus-chat/desktop start
   bundle.
 - The window is sandboxed and context-isolated, without Node.js. It can
   only navigate within the app; links open in the system browser, and only
-  `https:`, `http:` and `mailto:` links are handed over. Permission
-  requests (camera, microphone, notifications) are refused until the
-  features that need them arrive.
-- `src/preload.ts` is the only bridge to the page. It offers one call,
+  `https:`, `http:` and `mailto:` links are handed over.
+- `src/capture.ts` decides permissions: the microphone, camera,
+  notifications, fullscreen and screen capture go to the app's own pages
+  only, and every other request is refused. Sharing a screen asks the page
+  to show its picker (`apps/client/src/desktop`) with the screens and
+  windows the OS offers, and the window's sound where the OS can capture
+  it (Windows, and macOS 13 or later).
+- `src/preload.ts` is the only bridge to the page. Its calls include
+  `setSourceChooser`, through which the page answers "which screen?", and
   `signInWithProvider`, which opens the provider in its own window and
   hands back the fragment of the redirect to `nexuschat://oidc-return`
   (ADR 0016). The shell, not the page, decides the return address.
@@ -37,6 +42,7 @@ pnpm --filter @nexus-chat/desktop start
 pnpm --filter @nexus-chat/desktop test
 ```
 
-`src/files.ts` and `src/navigation.ts` hold every decision the shell makes
-and are tested at 100 %. `main.ts` and `preload.ts` only wire those
-decisions to Electron and are exercised by starting the app.
+`src/files.ts`, `src/navigation.ts` and `src/capture.ts` hold every
+decision the shell makes and are tested at 100 %. `main.ts` and
+`preload.ts` only wire those decisions to Electron and are exercised by
+starting the app, as the release gate's desktop test does.

@@ -5,7 +5,35 @@
  */
 import { contextBridge, ipcRenderer } from "electron";
 
+/** A screen or window to share, as the shell offers it (capture.ts). */
+interface CaptureSource {
+  id: string;
+  name: string;
+  kind: "screen" | "window";
+  thumbnail: string;
+}
+
+/** The app's picker: given the sources and whether sound can be shared, the user's choice. */
+type SourceChooser = (
+  sources: CaptureSource[],
+  audioAvailable: boolean,
+) => Promise<{ id: string; audio: boolean } | undefined>;
+
+let chooser: SourceChooser | undefined;
+ipcRenderer.on("choose-source", (_event, requestId: string, sources: CaptureSource[], audio: boolean) => {
+  const asked = chooser?.(sources, audio) ?? Promise.resolve(undefined);
+  void asked
+    .catch(() => undefined)
+    .then((choice) => {
+      ipcRenderer.send("source-chosen", requestId, choice);
+    });
+});
+
 contextBridge.exposeInMainWorld("nexusDesktop", {
+  /** Sets the picker that sharing a screen asks (the app's own), replacing any earlier one. */
+  setSourceChooser: (next: SourceChooser | undefined): void => {
+    chooser = next;
+  },
   /** Opens the provider in its own window and resolves with the return address's fragment. */
   signInWithProvider: (authorizationUrl: string): Promise<string | undefined> =>
     ipcRenderer.invoke("provider-sign-in", authorizationUrl) as Promise<string | undefined>,
