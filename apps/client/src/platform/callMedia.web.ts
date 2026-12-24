@@ -5,7 +5,7 @@
  * (scripts/e2ee-worker.mjs), since the bundler cannot build workers.
  */
 import { FrameCrypto } from "../voice/frameKeys";
-import { liveKitRoom } from "../voice/liveKitRoom";
+import { liveKitRoom, workerEncryption } from "../voice/liveKitRoom";
 import { MeshTransport, turnServers } from "../voice/mesh";
 import type { CallPlatform } from "../voice/platform";
 import { liveKitUrl, SfuTransport } from "../voice/sfu";
@@ -86,7 +86,7 @@ export function callPlatform(): CallPlatform | undefined {
         }),
       sfu: (session, events) =>
         new SfuTransport(
-          liveKitRoom(events, e2eeWorker()),
+          liveKitRoom(events, workerEncryption(e2eeWorker())),
           liveKitUrl(address, session.liveKit?.path ?? "/livekit"),
           session.liveKit?.token ?? "",
         ),

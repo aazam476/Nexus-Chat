@@ -26,6 +26,17 @@ export function liveKitUrl(address: string, path: string): string {
 
 const sources: readonly Source[] = ["microphone", "camera", "screen", "screenAudio"];
 
+/** The phone's audio session, which must be active while a call runs. */
+export interface AudioSessionControl {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+const noAudioSession: AudioSessionControl = {
+  start: () => Promise.resolve(),
+  stop: () => Promise.resolve(),
+};
+
 /** A call's media through LiveKit. */
 export class SfuTransport implements MediaTransport {
   private published: LocalMedia = {};
@@ -34,10 +45,12 @@ export class SfuTransport implements MediaTransport {
     private readonly room: SfuRoom,
     private readonly url: string,
     private readonly token: string,
+    private readonly audio: AudioSessionControl = noAudioSession,
   ) {}
 
-  connect(): Promise<void> {
-    return this.room.connect(this.url, this.token);
+  async connect(): Promise<void> {
+    await this.audio.start();
+    await this.room.connect(this.url, this.token);
   }
 
   setKey(key: CallKey): Promise<void> {
@@ -72,5 +85,6 @@ export class SfuTransport implements MediaTransport {
 
   close(): void {
     this.room.disconnect();
+    void this.audio.stop();
   }
 }

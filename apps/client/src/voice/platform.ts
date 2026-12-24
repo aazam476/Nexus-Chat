@@ -8,4 +8,6 @@ export interface CallPlatform {
   /** The microphones, cameras and speakers the user can choose from. */
   listDevices: () => Promise<MediaDeviceInfo[]>;
   transports: (context: { address: string; selfId: string }) => TransportFactory;
+  /** Set where the platform can only call through LiveKit, as on phones. */
+  liveKitOnly?: boolean;
 }

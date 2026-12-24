@@ -54,3 +54,7 @@ jest.mock("expo-router", () => {
 jest.mock("@op-engineering/op-sqlite", () => ({ open: jest.fn() }));
 // react-native-quick-crypto is native code; its own mock forwards to Node's crypto.
 jest.mock("react-native-quick-crypto", () => jest.requireActual("react-native-quick-crypto/jest"));
+// LiveKit's native WebRTC and React Native SDK need a phone; tests use a
+// stand-in that records what the app asked of it (src/testing/nativeWebRtc.ts).
+jest.mock("@livekit/react-native-webrtc", () => jest.requireActual("./src/testing/nativeWebRtc.ts").webrtc);
+jest.mock("@livekit/react-native", () => jest.requireActual("./src/testing/nativeWebRtc.ts").sdk);

@@ -81,7 +81,7 @@ function useController(platform: CallPlatform | undefined, onChange: (state: Cal
     const made: CallController = new CallController(
       {
         selfId: user.id,
-        api: createVoiceApi(client),
+        api: createVoiceApi(client, platform.liveKitOnly === true),
         keys: messenger,
         devices: platform.devices,
         transports: platform.transports({ address, selfId: user.id }),

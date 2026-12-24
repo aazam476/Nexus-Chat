@@ -39,10 +39,14 @@ function session(result: { data?: VoiceSession; error?: unknown }): VoiceSession
   return result.data;
 }
 
-/** The voice endpoints through `client`. */
-export function createVoiceApi(client: Client): VoiceApi {
+/**
+ * The voice endpoints through `client`; `liveKitOnly` joins as a device that
+ * cannot take part in a P2P mesh, so its calls go through LiveKit.
+ */
+export function createVoiceApi(client: Client, liveKitOnly = false): VoiceApi {
   return {
-    join: async (room) => session(await joinVoice({ client, body: { room } })),
+    join: async (room) =>
+      session(await joinVoice({ client, body: liveKitOnly ? { room, liveKitOnly } : { room } })),
     rejoin: async () => session(await rejoinVoice({ client })),
     async leave() {
       await leaveVoice({ client });

@@ -634,11 +634,14 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
 
 ## Known issues
 
-- Calls work in the browser and the desktop app. The phone apps list who is
-  in a call but cannot join yet: that needs WebRTC's native module and its
-  frame encryption on iOS and Android.
-- The LiveKit room itself (`apps/client/src/voice/liveKitRoom.ts`) is only
-  covered by the browser tests, not by unit tests.
+- Phone calls are built but have not run on a phone: there is no device or
+  simulator here, and the native side is only tested against a stand-in for
+  LiveKit's native modules. Phones join every call through LiveKit, since
+  direct-call frame encryption between phones and browsers is not yet shown
+  to interoperate (e2ee-design.md §9); the interop spike needs two real
+  devices. On phones there are no speaking rings yet, and on iOS a screen
+  share covers the app itself only (sharing other apps needs a broadcast
+  extension).
 
 - Threads open full screen on every device. On wide screens the spec puts
   them in a side panel next to the channel; that comes with the desktop
