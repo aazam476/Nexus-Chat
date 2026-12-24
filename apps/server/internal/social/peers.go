@@ -37,6 +37,11 @@ type Peers interface {
 	// Tell tells other's home that me did action, as me. Nothing is sent
 	// when other is this instance's own user.
 	Tell(ctx context.Context, me, other uuid.UUID, action string) (Told, error)
+	// MayMessage asks other's home whether me may start a DM with them, or
+	// add them to a group DM, under their settings; ErrNotAllowed when
+	// not. remote is false, and nothing is asked, for this instance's own
+	// users.
+	MayMessage(ctx context.Context, me, other uuid.UUID) (remote bool, err error)
 }
 
 // Told is what telling another instance came to.
@@ -59,6 +64,11 @@ func (NoPeers) Find(context.Context, string, string) (uuid.UUID, error) {
 // Tell sends nothing.
 func (NoPeers) Tell(context.Context, uuid.UUID, uuid.UUID, string) (Told, error) {
 	return Told{}, nil
+}
+
+// MayMessage asks nobody.
+func (NoPeers) MayMessage(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
 }
 
 // remoteAddress splits "name@domain"; false for a local username.

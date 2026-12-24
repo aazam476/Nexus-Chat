@@ -6,7 +6,14 @@ import (
 
 	"github.com/aazam476/nexus-chat/apps/server/internal/api"
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/apiresponse"
+	"github.com/aazam476/nexus-chat/apps/server/internal/social"
 )
+
+// unreachable is the answer when another user's instance did not answer
+// whether they take DMs from the caller.
+func unreachable(err error) api.PeerUnreachableJSONResponse {
+	return api.PeerUnreachableJSONResponse(apiresponse.Error("peer_unreachable", err))
+}
 
 // OpenDirectMessage answers POST /api/v1/conversations/dms.
 func (handler *Handler) OpenDirectMessage(ctx context.Context, request api.OpenDirectMessageRequestObject) (api.OpenDirectMessageResponseObject, error) {
@@ -23,6 +30,8 @@ func (handler *Handler) OpenDirectMessage(ctx context.Context, request api.OpenD
 		return api.OpenDirectMessage404JSONResponse(apiresponse.Error(code, err)), nil
 	case errors.Is(err, ErrSelf):
 		return api.OpenDirectMessage422JSONResponse(apiresponse.Error(code, err)), nil
+	case errors.Is(err, social.ErrPeerUnreachable):
+		return api.OpenDirectMessage502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
 	case err != nil:
 		return nil, err
 	case created:
@@ -46,6 +55,8 @@ func (handler *Handler) CreateGroupConversation(ctx context.Context, request api
 		return api.CreateGroupConversation404JSONResponse(apiresponse.Error(code, err)), nil
 	case errors.Is(err, ErrGroupSize), errors.Is(err, ErrInvalidName):
 		return api.CreateGroupConversation422JSONResponse(apiresponse.Error(code, err)), nil
+	case errors.Is(err, social.ErrPeerUnreachable):
+		return api.CreateGroupConversation502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
 	case err != nil:
 		return nil, err
 	}
@@ -88,6 +99,8 @@ func (handler *Handler) AddConversationMember(ctx context.Context, request api.A
 		return api.AddConversationMember409JSONResponse(apiresponse.Error(code, err)), nil
 	case errors.Is(err, ErrNotAGroup), errors.Is(err, ErrGroupSize):
 		return api.AddConversationMember422JSONResponse(apiresponse.Error(code, err)), nil
+	case errors.Is(err, social.ErrPeerUnreachable):
+		return api.AddConversationMember502JSONResponse{PeerUnreachableJSONResponse: unreachable(err)}, nil
 	case err != nil:
 		return nil, err
 	}

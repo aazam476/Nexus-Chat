@@ -16,7 +16,8 @@ import (
 )
 
 // TestFederatedOperationsExist keeps the allowlist in step with the
-// contract, and keeps account, session and admin operations off it.
+// contract, and keeps account, session and admin operations, and starting
+// DMs, off it.
 func TestFederatedOperationsExist(t *testing.T) {
 	document, err := openapi3.NewLoader().LoadFromFile("../../api/openapi.yaml")
 	require.NoError(t, err)
@@ -25,12 +26,17 @@ func TestFederatedOperationsExist(t *testing.T) {
 		for _, operation := range item.Operations() {
 			operations[goName(operation.OperationID)] = true
 			if federatedOperations[goName(operation.OperationID)] {
-				assert.NotRegexp(t, `^/api/v1/(admin|auth|users/me/|key-packages$|key-backup|conversations$|friends|blocks|privacy|setup|push)`, path, operation.OperationID)
+				assert.NotRegexp(t, `^/api/v1/(admin|auth|users/me/|key-packages$|key-backup|friends|blocks|privacy|setup|push)`, path, operation.OperationID)
 			}
 		}
 	}
 	for operation := range federatedOperations {
 		assert.True(t, operations[operation], operation)
+	}
+	// A DM is hosted by the instance of the user who starts it.
+	for _, starting := range []string{"OpenDirectMessage", "CreateGroupConversation", "AddConversationMember"} {
+		assert.True(t, operations[starting], starting)
+		assert.False(t, federatedOperations[starting], starting)
 	}
 }
 

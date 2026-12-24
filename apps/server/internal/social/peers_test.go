@@ -28,6 +28,20 @@ type peerInstance struct {
 	// request answers outgoing unless set.
 	answers map[string]Told
 	refuse  map[string]error
+	// dms is what their instance answers when asked about a DM.
+	dms error
+	// askedDM is who asked about a DM with whom.
+	askedDM []toldAction
+}
+
+func (peers *peerInstance) MayMessage(_ context.Context, me, other uuid.UUID) (bool, error) {
+	for _, id := range peers.remote {
+		if id == other {
+			peers.askedDM = append(peers.askedDM, toldAction{me: me, other: other, action: "dm"})
+			return true, peers.dms
+		}
+	}
+	return false, nil
 }
 
 func (peers *peerInstance) Find(_ context.Context, domain, name string) (uuid.UUID, error) {
@@ -228,4 +242,34 @@ func TestTheAPIAnswersWhenTheirInstanceDoesNotAnswer(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.IsType(t, api.SendFriendRequest502JSONResponse{}, sent)
+}
+
+func TestTheirInstanceDecidesWhoMayStartADMWithTheirUser(t *testing.T) {
+	_, service, peers, ada, grace := federated(t)
+	// Here grace's account takes DMs from friends only; her instance decides.
+	allowed, err := service.CanDirectMessage(t.Context(), ada, grace)
+	require.NoError(t, err)
+	assert.True(t, allowed)
+	assert.Equal(t, []toldAction{{ada, grace, "dm"}}, peers.askedDM)
+
+	peers.dms = ErrNotAllowed
+	allowed, err = service.CanDirectMessage(t.Context(), ada, grace)
+	require.NoError(t, err)
+	assert.False(t, allowed)
+	peers.dms = ErrPeerUnreachable
+	_, err = service.CanDirectMessage(t.Context(), ada, grace)
+	require.ErrorIs(t, err, ErrPeerUnreachable)
+
+	peers.dms = nil
+	require.NoError(t, service.Block(t.Context(), ada, grace))
+	allowed, err = service.CanDirectMessage(t.Context(), ada, grace)
+	require.NoError(t, err)
+	assert.False(t, allowed, "a block here holds whatever their instance says")
+	assert.Len(t, peers.askedDM, 3, "a blocked DM is not asked about")
+
+	// Their instance asks this one about its own users: settings here apply.
+	allowed, err = service.CanDirectMessage(t.Context(), grace, ada)
+	require.NoError(t, err)
+	assert.False(t, allowed)
+	assert.Len(t, peers.askedDM, 3)
 }

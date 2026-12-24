@@ -5067,6 +5067,12 @@ export type OpenDirectMessageErrors = {
      * You cannot DM yourself (`cannot_dm_self`).
      */
     422: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type OpenDirectMessageError = OpenDirectMessageErrors[keyof OpenDirectMessageErrors];
@@ -5112,6 +5118,12 @@ export type CreateGroupConversationErrors = {
      * Too few or too many members (`invalid_group_size`), or the name is not 1 to 100 characters (`invalid_name`).
      */
     422: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type CreateGroupConversationError = CreateGroupConversationErrors[keyof CreateGroupConversationErrors];
@@ -5233,6 +5245,12 @@ export type AddConversationMemberErrors = {
      * Not a group DM (`not_a_group`), or it has 25 members (`invalid_group_size`).
      */
     422: Error;
+    /**
+     * The other user's instance did not answer, or refused to be contacted
+     * (`peer_unreachable`).
+     *
+     */
+    502: Error;
 };
 
 export type AddConversationMemberError = AddConversationMemberErrors[keyof AddConversationMemberErrors];

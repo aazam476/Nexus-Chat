@@ -50,7 +50,12 @@ type Dependencies struct {
 	// Relationships applies other instances' users' friend requests,
 	// friendships and blocks towards this instance's users.
 	Relationships Relationships
-	Logger        *slog.Logger
+	// DirectMessages, Followers and Notices let other instances' users
+	// start DMs with this instance's users.
+	DirectMessages DirectMessages
+	Followers      Followers
+	Notices        Notices
+	Logger         *slog.Logger
 }
 
 // Handler serves the federation API.
@@ -73,6 +78,7 @@ func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}/identity", handler.identity)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/key-packages:claim", handler.claim)
 	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/relationship", handler.relationship)
+	handler.mux.HandleFunc("POST "+Prefix+"/users/{name}/direct-messages", handler.directMessage)
 	return handler
 }
 

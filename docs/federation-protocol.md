@@ -98,14 +98,15 @@ query: `method`, `path` (`/api/v1/...`, with its own query), `device` (the
 device's ID on the home instance) and `content_type`. The body is the inner
 request's body. The hosting instance serves it through its own API as the
 user's remote account and answers with the inner response as it is. Only
-the operations of a member in a hosted server are open there; account,
-session, key upload, direct-message and admin operations answer
-`403 not_federated`. Outgoing requests obey the admin's federation policy
+the operations of a member in a hosted server, and of a member of a DM or
+group DM hosted there (listing them, reading, sending, read state,
+leaving), are open there; account, session, key upload, admin operations
+and starting or adding to a DM answer `403 not_federated`. Outgoing requests obey the admin's federation policy
 too, so a blocked instance is never contacted.
 
-Devices find the instances their user has servers on at
+Devices find the instances their user has servers or DMs on at
 `GET /api/v1/users/me/instances` on the home instance, which lists the
-domains its relay has acted for. For each one, the app opens a relayed
+domains its relay has acted for and those hosting a DM the user is in. For each one, the app opens a relayed
 client, reads the instance (`GET /api/v1/instance`, for its domain and
 signing key) and the user's account there (`GET /api/v1/users/me`, as
 `name@home`), lists its servers beside the home instance's, and shows a
@@ -154,6 +155,7 @@ All under `api_base`, JSON bodies, idempotent by `Nexus-Request-Id`.
 | `POST /users/{username}/deleted`            | home → all known peers | Account deletion: drop data                                                              |
 | `POST /reports`                             | home → hosting         | User report about content in a hosted server                                             |
 | `POST /users/{username}/relationship`       | home → home            | A user's friend request, accept, decline, unfriend, block or unblock towards `username`  |
+| `POST /users/{username}/direct-messages`    | hosting → home         | May the signing user start a DM with `username`, or add them to a group DM?              |
 
 In v1, `GET /users/{username}/identity` takes the place of `/devices`: it
 returns the published identity (`master_public_key`,
@@ -179,6 +181,21 @@ other side agrees, so a request their settings refuse is refused here too;
 a block holds at once whether or not the other side hears of it. Users
 send requests to `name@domain`; the app answers `502 peer_unreachable`
 when that instance does not answer.
+
+A DM or group DM with another instance's user is hosted by the instance of
+the user who starts it, like a server. Before it creates one, or adds that
+user to a group DM, the hosting instance asks the user's home with
+`POST /users/{username}/direct-messages`, signed for the user starting it.
+The home answers under its own user's "who can DM me" setting and blocks:
+`204` when allowed, `403 not_allowed` when not. When allowed, the home
+records that its user takes part in the hosting instance, so that
+instance's events for the DM reach them, and sends their devices
+`instances_update` (`{ "domain" }`), on which the app opens that instance
+and lists its DMs beside the home instance's. The DM's MLS group, its
+messages and its archive copies stay on the hosting instance; the remote
+member's devices reach it through their home's relay, and claim key
+packages and identities through federation as server members do. The app
+answers `502 peer_unreachable` when the user's home does not answer.
 
 Permissions are always enforced by the hosting instance. The home instance
 also enforces its own policy (for example, a suspended user is blocked

@@ -69,6 +69,21 @@ func (service *Service) CanDirectMessage(ctx context.Context, sender uuid.UUID, 
 	if current.IBlocked || current.BlockedMe {
 		return false, nil
 	}
+	// Another instance's user: their instance applies their settings.
+	remote, err := service.dependencies.Peers.MayMessage(ctx, sender, recipient)
+	switch {
+	case errors.Is(err, ErrNotAllowed):
+		return false, nil
+	case err != nil:
+		return false, err
+	case remote:
+		return true, nil
+	}
+	return service.recipientAllows(ctx, sender, recipient, current.Friends)
+}
+
+// recipientAllows applies this instance's user's "who can DM me" setting.
+func (service *Service) recipientAllows(ctx context.Context, sender, recipient uuid.UUID, friends bool) (bool, error) {
 	privacy, err := service.dependencies.Store.GetPrivacy(ctx, recipient)
 	if err != nil {
 		return false, err
@@ -77,12 +92,12 @@ func (service *Service) CanDirectMessage(ctx context.Context, sender uuid.UUID, 
 	case DirectMessagesFromEveryone:
 		return true, nil
 	case DirectMessagesFromFriendsAndServerMembers:
-		if current.Friends {
+		if friends {
 			return true, nil
 		}
 		return service.dependencies.Servers.ShareAServer(ctx, sender, recipient)
 	default:
-		return current.Friends, nil
+		return friends, nil
 	}
 }
 

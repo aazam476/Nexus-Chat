@@ -40,29 +40,72 @@ func (peers Peers) Find(ctx context.Context, domain, name string) (uuid.UUID, er
 
 // Tell sends POST /users/{name}/relationship to other's home, as me.
 func (peers Peers) Tell(ctx context.Context, me, other uuid.UUID, action string) (social.Told, error) {
-	home, remote, err := peers.service.HomeOf(ctx, other)
-	if err != nil || !remote {
-		return social.Told{}, err
-	}
-	actor, err := peers.service.store.GetUserByID(ctx, me)
-	if err != nil {
-		return social.Told{}, err
-	}
-	if actor.HomeDomain != nil {
-		return social.Told{}, errRemoteActor
-	}
 	body, err := json.Marshal(map[string]string{"action": action})
 	if err != nil {
 		return social.Told{}, fmt.Errorf("remoteusers: %w", err)
 	}
-	response, err := peers.service.sender.Do(ctx, home.Domain, federation.Request{
-		Method: http.MethodPost, Path: "/users/" + url.PathEscape(home.Name) + "/relationship", Actor: actor.Username, Body: body,
-	})
-	if err != nil {
-		return social.Told{}, errors.Join(social.ErrPeerUnreachable, err)
+	home, response, err := peers.send(ctx, outgoing{me: me, other: other, suffix: "/relationship", body: body})
+	if err != nil || response == nil {
+		return social.Told{}, err
 	}
 	defer func() { _ = response.Body.Close() }()
 	return toldBy(home.Domain, response)
+}
+
+// MayMessage sends POST /users/{name}/direct-messages to other's home, as
+// me: whether me may start a DM with them there.
+func (peers Peers) MayMessage(ctx context.Context, me, other uuid.UUID) (bool, error) {
+	home, response, err := peers.send(ctx, outgoing{me: me, other: other, suffix: "/direct-messages", body: []byte("{}")})
+	if err != nil || response == nil {
+		return false, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode == http.StatusNoContent {
+		return true, nil
+	}
+	var answer struct {
+		Code string `json:"code"`
+	}
+	_ = json.NewDecoder(io.LimitReader(response.Body, maximumResponse)).Decode(&answer) //nolint:errcheck // an unreadable answer is not a refusal
+	switch answer.Code {
+	case "not_allowed", "federation_denied", "user_not_found":
+		if response.StatusCode < http.StatusInternalServerError {
+			return true, social.ErrNotAllowed
+		}
+	}
+	return true, fmt.Errorf("%w: %s answered %d", social.ErrPeerUnreachable, home.Domain, response.StatusCode)
+}
+
+// outgoing is a request one user makes towards another's home.
+type outgoing struct {
+	me, other uuid.UUID
+	// suffix follows /users/{name}.
+	suffix string
+	body   []byte
+}
+
+// send sends POST /users/{name}{suffix} to other's home, as me. The
+// response is nil, with no error, when other is this instance's own user.
+func (peers Peers) send(ctx context.Context, request outgoing) (Home, *http.Response, error) {
+	me, other, suffix, body := request.me, request.other, request.suffix, request.body
+	home, remote, err := peers.service.HomeOf(ctx, other)
+	if err != nil || !remote {
+		return Home{}, nil, err
+	}
+	actor, err := peers.service.store.GetUserByID(ctx, me)
+	if err != nil {
+		return Home{}, nil, fmt.Errorf("remoteusers: %w", err)
+	}
+	if actor.HomeDomain != nil {
+		return Home{}, nil, errRemoteActor
+	}
+	response, err := peers.service.sender.Do(ctx, home.Domain, federation.Request{
+		Method: http.MethodPost, Path: "/users/" + url.PathEscape(home.Name) + suffix, Actor: actor.Username, Body: body,
+	})
+	if err != nil {
+		return Home{}, nil, errors.Join(social.ErrPeerUnreachable, err)
+	}
+	return home, response, nil
 }
 
 // toldBy reads the answer to a relationship request.

@@ -3280,7 +3280,7 @@ type ServerInterface interface {
 	// SetAvatar Upload my profile picture
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(w http.ResponseWriter, r *http.Request, params SetAvatarParams)
-	// ListMyInstances Instances I use servers on
+	// ListMyInstances Instances I use servers or DMs on
 	// (GET /api/v1/users/me/instances)
 	ListMyInstances(w http.ResponseWriter, r *http.Request)
 	// SetStatus Set my status
@@ -13386,6 +13386,20 @@ func (response OpenDirectMessage422JSONResponse) VisitOpenDirectMessageResponse(
 	return err
 }
 
+type OpenDirectMessage502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response OpenDirectMessage502JSONResponse) VisitOpenDirectMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateGroupConversationRequestObject struct {
 	Body *CreateGroupConversationJSONRequestBody
 }
@@ -13474,6 +13488,20 @@ func (response CreateGroupConversation422JSONResponse) VisitCreateGroupConversat
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGroupConversation502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response CreateGroupConversation502JSONResponse) VisitCreateGroupConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -14170,6 +14198,20 @@ func (response AddConversationMember422JSONResponse) VisitAddConversationMemberR
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddConversationMember502JSONResponse struct{ PeerUnreachableJSONResponse }
+
+func (response AddConversationMember502JSONResponse) VisitAddConversationMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -22104,7 +22146,7 @@ type StrictServerInterface interface {
 	// SetAvatar Upload my profile picture
 	// (PUT /api/v1/users/me/avatar)
 	SetAvatar(ctx context.Context, request SetAvatarRequestObject) (SetAvatarResponseObject, error)
-	// ListMyInstances Instances I use servers on
+	// ListMyInstances Instances I use servers or DMs on
 	// (GET /api/v1/users/me/instances)
 	ListMyInstances(ctx context.Context, request ListMyInstancesRequestObject) (ListMyInstancesResponseObject, error)
 	// SetStatus Set my status

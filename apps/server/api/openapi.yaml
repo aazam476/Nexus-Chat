@@ -2237,10 +2237,11 @@ paths:
   /api/v1/users/me/instances:
     get:
       operationId: listMyInstances
-      summary: Instances I use servers on
+      summary: Instances I use servers or DMs on
       description: |
         The other instances whose servers the user has used, through
-        `/federated/{domain}/api/v1/...` (docs/federation-protocol.md §5).
+        `/federated/{domain}/api/v1/...` (docs/federation-protocol.md §5),
+        and those hosting a DM or group DM the user is in.
         Devices list those instances' servers there too, and follow their
         `federated_event` frames.
       tags: [users]
@@ -2953,6 +2954,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/conversations/groups:
     post:
       operationId: createGroupConversation
@@ -2996,6 +2999,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/conversations/{conversationId}:
     parameters:
       - name: conversationId
@@ -3109,6 +3114,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "502":
+          $ref: "#/components/responses/PeerUnreachable"
   /api/v1/conversations/{conversationId}/members/me:
     parameters:
       - name: conversationId

@@ -2,9 +2,10 @@ package httpserver
 
 // federatedOperations are the operations another instance may perform for
 // one of its users through POST /federation/v1/act (ADR 0019): what a
-// member does in a hosted server. Accounts, sessions, devices, keys of
-// their own, direct messages, administration and creating servers stay
-// with the user's home instance. An operation missing here fails closed.
+// member does in a hosted server, and in a DM hosted here. Accounts,
+// sessions, devices, keys of their own, starting DMs, administration and
+// creating servers stay with the user's home instance. An operation
+// missing here fails closed.
 var federatedOperations = map[string]bool{ //nolint:gochecknoglobals // constant lookup table
 	// Servers and membership.
 	"ListServers": true, "GetServer": true, "UpdateServer": true, "DeleteServer": true, "PreviewInvite": true,
@@ -29,6 +30,10 @@ var federatedOperations = map[string]bool{ //nolint:gochecknoglobals // constant
 	// Other members' public keys and profiles, to add them to MLS groups,
 	// and the remote account itself, so the device knows its ID there.
 	"GetCurrentUser": true, "GetUserProfile": true, "GetAvatar": true, "GetIdentity": true, "ClaimKeyPackages": true,
+	// DMs and group DMs hosted here that the user is in, which this
+	// instance's users started; starting one stays with the user's home.
+	"ListConversations": true, "GetConversation": true, "LeaveConversation": true, "GetConversationIcon": true,
+	"MarkConversationRead": true, "ListReadStates": true, "GetArchivedMessage": true, "ListArchivedMessages": true,
 	// Voice.
 	"JoinVoice": true, "RejoinVoice": true, "LeaveVoice": true, "SetVoiceState": true, "GetVoiceRoom": true,
 	"ListServerVoiceRooms": true, "ModerateVoiceMember": true,

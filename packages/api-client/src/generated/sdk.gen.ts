@@ -950,10 +950,11 @@ export const setStatus = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * Instances I use servers on
+ * Instances I use servers or DMs on
  *
  * The other instances whose servers the user has used, through
- * `/federated/{domain}/api/v1/...` (docs/federation-protocol.md §5).
+ * `/federated/{domain}/api/v1/...` (docs/federation-protocol.md §5),
+ * and those hosting a DM or group DM the user is in.
  * Devices list those instances' servers there too, and follow their
  * `federated_event` frames.
  *

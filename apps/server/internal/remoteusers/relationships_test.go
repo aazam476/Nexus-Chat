@@ -99,3 +99,36 @@ func TestPeersFindOtherInstancesUsers(t *testing.T) {
 	_, err = f.service.Peers().Find(t.Context(), "elsewhere.example", "ada")
 	require.ErrorIs(t, err, social.ErrPeerUnreachable)
 }
+
+func TestPeersAskTheOtherUsersHomeAboutADM(t *testing.T) {
+	f, recording, grace, ada := relationshipsFixture(t)
+	recording.status, recording.body = http.StatusNoContent, ``
+
+	remote, err := f.service.Peers().MayMessage(t.Context(), grace, ada)
+	require.NoError(t, err)
+	assert.True(t, remote)
+	require.Len(t, recording.got, 1)
+	assert.Equal(t, "/users/ada/direct-messages", recording.got[0].Path)
+	assert.Equal(t, "grace", recording.got[0].Actor)
+
+	for body, want := range map[string]error{
+		`{"code":"not_allowed"}`:    social.ErrNotAllowed,
+		`{"code":"user_not_found"}`: social.ErrNotAllowed,
+		`{"code":"internal_error"}`: social.ErrPeerUnreachable,
+		`nonsense`:                  social.ErrPeerUnreachable,
+	} {
+		recording.status, recording.body = http.StatusForbidden, body
+		_, err := f.service.Peers().MayMessage(t.Context(), grace, ada)
+		require.ErrorIs(t, err, want, body)
+	}
+	recording.status, recording.body = http.StatusBadGateway, `{"code":"not_allowed"}`
+	_, err = f.service.Peers().MayMessage(t.Context(), grace, ada)
+	require.ErrorIs(t, err, social.ErrPeerUnreachable)
+	recording.down = true
+	_, err = f.service.Peers().MayMessage(t.Context(), grace, ada)
+	require.ErrorIs(t, err, social.ErrPeerUnreachable)
+
+	remote, err = f.service.Peers().MayMessage(t.Context(), ada, grace)
+	require.NoError(t, err)
+	assert.False(t, remote, "nothing is asked about this instance's own users")
+}
