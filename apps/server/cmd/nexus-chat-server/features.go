@@ -127,6 +127,7 @@ func (app *application) addSocialFeatures(features *httpserver.Features, configu
 	app.typing.conversations = conversationService
 	app.typing.servers = serverService
 	features.Conversations = conversations.NewHandler(conversationService)
+	features.Voice = app.newVoice(configuration, conversationService, serverService)
 	features.LinkPreviews = linkpreview.NewHandler(linkpreview.NewService(linkpreview.Options{
 		Switch: instanceconfig.NewService(instanceconfigstore.New(app.pool), system, configuration.Domain),
 		// Previews are limited per user: 30 a minute, bursts of 10.

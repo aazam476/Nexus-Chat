@@ -1459,6 +1459,109 @@ export type UserProfile = {
  */
 export type PresenceStatus = 'online' | 'idle' | 'dnd' | 'offline';
 
+export type VoiceJoin = {
+    /**
+     * `channel:<id>` or `conversation:<id>`.
+     */
+    room: string;
+};
+
+/**
+ * p2p (a mesh through coturn) or sfu (LiveKit).
+ */
+export type VoiceTransport = 'p2p' | 'sfu';
+
+export type VoiceParticipant = {
+    userId: string;
+    selfMute: boolean;
+    selfDeaf: boolean;
+    serverMute: boolean;
+    serverDeaf: boolean;
+    video: boolean;
+    screen: boolean;
+    joinedAt: string;
+};
+
+export type VoiceRoom = {
+    room: string;
+    /**
+     * Set for voice channels.
+     */
+    serverId?: string;
+    transport?: VoiceTransport;
+    /**
+     * In the order they joined.
+     */
+    participants: Array<VoiceParticipant>;
+};
+
+export type VoiceRooms = {
+    rooms: Array<VoiceRoom>;
+};
+
+export type VoicePermissions = {
+    speak: boolean;
+    video: boolean;
+    screen: boolean;
+    mute: boolean;
+    deafen: boolean;
+    move: boolean;
+};
+
+export type VoiceSession = {
+    room: VoiceRoom;
+    may: VoicePermissions;
+    /**
+     * Set when the room is on LiveKit.
+     */
+    liveKit?: {
+        /**
+         * Where LiveKit is on this instance, e.g. `/livekit`.
+         */
+        path: string;
+        token: string;
+    };
+    /**
+     * Set when the room is a P2P mesh. The TURN server is this instance's host.
+     */
+    turn?: {
+        username: string;
+        credential: string;
+        port: number;
+    };
+};
+
+export type VoiceSelfState = {
+    mute: boolean;
+    deaf: boolean;
+    video: boolean;
+    screen: boolean;
+};
+
+export type VoiceModeration = {
+    serverMute?: boolean;
+    serverDeaf?: boolean;
+    /**
+     * Another voice channel in this server.
+     */
+    moveTo?: string;
+};
+
+export type VoicePolicy = {
+    /**
+     * auto (mesh up to the cap, then LiveKit), sfu (always LiveKit) or p2p (always a mesh; joins over the cap are refused).
+     */
+    mode: 'auto' | 'sfu' | 'p2p';
+    p2pCap: number;
+};
+
+export type VoiceSettings = VoicePolicy & {
+    /**
+     * Whether coturn answers. Without it every call uses LiveKit.
+     */
+    turnHealthy: boolean;
+};
+
 export type ProviderId = string;
 
 export type LoginData = {
@@ -8109,3 +8212,310 @@ export type UpdatePushSettingsResponses = {
 };
 
 export type UpdatePushSettingsResponse = UpdatePushSettingsResponses[keyof UpdatePushSettingsResponses];
+
+export type JoinVoiceData = {
+    body: VoiceJoin;
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice/join';
+};
+
+export type JoinVoiceErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * You may not connect to this voice channel (`missing_permission`).
+     */
+    403: Error;
+    /**
+     * No such voice channel or conversation that you can see (`not_found`).
+     */
+    404: Error;
+    /**
+     * The call is at the admin's P2P cap (`call_full`).
+     */
+    409: Error;
+};
+
+export type JoinVoiceError = JoinVoiceErrors[keyof JoinVoiceErrors];
+
+export type JoinVoiceResponses = {
+    /**
+     * Joined.
+     */
+    200: VoiceSession;
+};
+
+export type JoinVoiceResponse = JoinVoiceResponses[keyof JoinVoiceResponses];
+
+export type RejoinVoiceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice/rejoin';
+};
+
+export type RejoinVoiceErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * You are not in a room, or lost access to it (`not_in_call`).
+     */
+    409: Error;
+};
+
+export type RejoinVoiceError = RejoinVoiceErrors[keyof RejoinVoiceErrors];
+
+export type RejoinVoiceResponses = {
+    /**
+     * The room and credentials.
+     */
+    200: VoiceSession;
+};
+
+export type RejoinVoiceResponse = RejoinVoiceResponses[keyof RejoinVoiceResponses];
+
+export type LeaveVoiceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice/leave';
+};
+
+export type LeaveVoiceErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+};
+
+export type LeaveVoiceError = LeaveVoiceErrors[keyof LeaveVoiceErrors];
+
+export type LeaveVoiceResponses = {
+    /**
+     * Left, or you were not in a room.
+     */
+    204: void;
+};
+
+export type LeaveVoiceResponse = LeaveVoiceResponses[keyof LeaveVoiceResponses];
+
+export type SetVoiceStateData = {
+    body: VoiceSelfState;
+    path?: never;
+    query?: never;
+    url: '/api/v1/voice/state';
+};
+
+export type SetVoiceStateErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * You may not send video or share your screen here (`missing_permission`).
+     */
+    403: Error;
+    /**
+     * You are not in a room (`not_in_call`).
+     */
+    409: Error;
+};
+
+export type SetVoiceStateError = SetVoiceStateErrors[keyof SetVoiceStateErrors];
+
+export type SetVoiceStateResponses = {
+    /**
+     * The room as it is now.
+     */
+    200: VoiceRoom;
+};
+
+export type SetVoiceStateResponse = SetVoiceStateResponses[keyof SetVoiceStateResponses];
+
+export type GetVoiceRoomData = {
+    body?: never;
+    path: {
+        /**
+         * `channel:<id>` or `conversation:<id>`.
+         */
+        room: string;
+    };
+    query?: never;
+    url: '/api/v1/voice/rooms/{room}';
+};
+
+export type GetVoiceRoomErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * No such room that you can see (`not_found`).
+     */
+    404: Error;
+};
+
+export type GetVoiceRoomError = GetVoiceRoomErrors[keyof GetVoiceRoomErrors];
+
+export type GetVoiceRoomResponses = {
+    /**
+     * The room; no participants when nobody is in it.
+     */
+    200: VoiceRoom;
+};
+
+export type GetVoiceRoomResponse = GetVoiceRoomResponses[keyof GetVoiceRoomResponses];
+
+export type ListServerVoiceRoomsData = {
+    body?: never;
+    path: {
+        serverId: string;
+    };
+    query?: never;
+    url: '/api/v1/servers/{serverId}/voice';
+};
+
+export type ListServerVoiceRoomsErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * No such server, or you are not a member (`not_found`).
+     */
+    404: Error;
+};
+
+export type ListServerVoiceRoomsError = ListServerVoiceRoomsErrors[keyof ListServerVoiceRoomsErrors];
+
+export type ListServerVoiceRoomsResponses = {
+    /**
+     * Rooms with at least one participant.
+     */
+    200: VoiceRooms;
+};
+
+export type ListServerVoiceRoomsResponse = ListServerVoiceRoomsResponses[keyof ListServerVoiceRoomsResponses];
+
+export type ModerateVoiceMemberData = {
+    body: VoiceModeration;
+    path: {
+        serverId: string;
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/servers/{serverId}/voice/members/{userId}';
+};
+
+export type ModerateVoiceMemberErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * You lack the permission this needs (`missing_permission`).
+     */
+    403: Error;
+    /**
+     * No such voice channel that you can see (`not_found`).
+     */
+    404: Error;
+    /**
+     * The member is not in one of this server's voice channels (`not_in_call`).
+     */
+    409: Error;
+};
+
+export type ModerateVoiceMemberError = ModerateVoiceMemberErrors[keyof ModerateVoiceMemberErrors];
+
+export type ModerateVoiceMemberResponses = {
+    /**
+     * Their room as it is now.
+     */
+    200: VoiceRoom;
+};
+
+export type ModerateVoiceMemberResponse = ModerateVoiceMemberResponses[keyof ModerateVoiceMemberResponses];
+
+export type GetVoiceSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/voice';
+};
+
+export type GetVoiceSettingsErrors = {
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * Only instance admins may do this (`forbidden`).
+     */
+    403: Error;
+};
+
+export type GetVoiceSettingsError = GetVoiceSettingsErrors[keyof GetVoiceSettingsErrors];
+
+export type GetVoiceSettingsResponses = {
+    /**
+     * The voice settings.
+     */
+    200: VoiceSettings;
+};
+
+export type GetVoiceSettingsResponse = GetVoiceSettingsResponses[keyof GetVoiceSettingsResponses];
+
+export type UpdateVoiceSettingsData = {
+    body: VoicePolicy;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/voice';
+};
+
+export type UpdateVoiceSettingsErrors = {
+    /**
+     * The request body is not valid JSON or has the wrong shape (`bad_request`).
+     */
+    400: Error;
+    /**
+     * The request has no valid session token (`unauthorized`).
+     */
+    401: Error;
+    /**
+     * Only instance admins may do this (`forbidden`).
+     */
+    403: Error;
+};
+
+export type UpdateVoiceSettingsError = UpdateVoiceSettingsErrors[keyof UpdateVoiceSettingsErrors];
+
+export type UpdateVoiceSettingsResponses = {
+    /**
+     * Changed.
+     */
+    204: void;
+};
+
+export type UpdateVoiceSettingsResponse = UpdateVoiceSettingsResponses[keyof UpdateVoiceSettingsResponses];

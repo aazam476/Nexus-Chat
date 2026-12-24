@@ -612,6 +612,14 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   end-to-end encrypted, labelled with its original author and time, with
   threads kept; the instance never sees the file. Direct messages and
   attachments are not imported.
+- Voice on the server (M9, ADR 0009): who is in each voice channel and DM
+  call, the transport choice (Auto moves a mesh to LiveKit past the P2P
+  cap or three video senders; P2P mode refuses joins over the cap; without
+  coturn every call uses LiveKit), LiveKit tokens whose publish rights
+  follow permissions and server mutes, coturn credentials, server mute,
+  deafen and move, P2P signalling and voice events over the gateway,
+  LiveKit's signalling at `/livekit`, and the admin's voice mode. The app
+  side (calls, video and screen share in the client) comes next.
 
 ## Known issues
 

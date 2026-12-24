@@ -82,6 +82,7 @@ type application struct {
 	gateway      *realtime.Gateway
 	// typing reaches the conversations feature, built after the gateway.
 	typing *typingForwarder
+	voice  *voiceForwarder // the same for voice signalling and departures
 	// serverService is kept to prune its audit log.
 	serverService *servers.Service
 	// push sends notifications in the background while the server runs.
@@ -121,7 +122,7 @@ func newApplication(ctx context.Context, configuration config.Config, logger *sl
 	}
 	handler := httpserver.NewHandler(features, httpserver.Options{
 		Logger: logger, TrustedProxies: configuration.TrustedProxies, Authenticator: app.sessions, Gateway: app.gateway,
-		WebClient: webClient(configuration.WebDirectory),
+		WebClient: webClient(configuration.WebDirectory), LiveKit: liveKitProxy(configuration),
 	})
 	app.server = httpserver.NewServer("", handler, logger)
 	app.secureServer = httpserver.NewServer("", handler, logger)
@@ -261,8 +262,9 @@ func (app *application) buildRealtimeAndProfiles(configuration config.Config) *p
 	accountQueries := accountsstore.New(app.pool)
 	app.hub = realtime.NewHub(system)
 	app.typing = &typingForwarder{}
+	app.voice = &voiceForwarder{}
 	app.gateway = realtime.NewGateway(realtime.GatewayOptions{
-		Hub: app.hub, Sessions: app.sessions, Users: accountQueries, Logger: app.logger, Typing: app.typing,
+		Hub: app.hub, Sessions: app.sessions, Users: accountQueries, Logger: app.logger, Typing: app.typing, Voice: app.voice,
 	})
 	service := profiles.NewService(profiles.Dependencies{
 		Store: accountQueries, Files: filestore.NewLocal(filepath.Join(configuration.DataDirectory, "files")),
@@ -319,7 +321,7 @@ func (app *application) serve(ctx context.Context, sockets listeners) error {
 	go func() { serveErrors <- app.secureServer.ServeTLS(sockets.secure, "", "") }()
 	// Watch and Run stop when ctx is cancelled.
 	go app.certificates.Watch(ctx, certificateCheckInterval)
-	go realtime.NewSweeper(app.hub, accountsstore.New(app.pool), app.logger).Run(ctx, realtime.SweepInterval())
+	go realtime.NewSweeper(app.hub, accountsstore.New(app.pool), app.voice, app.logger).Run(ctx, realtime.SweepInterval())
 	go servers.AuditPruner{Service: app.serverService, Logger: app.logger}.Run(ctx, auditPruneInterval)
 	go app.push.Run(ctx)
 

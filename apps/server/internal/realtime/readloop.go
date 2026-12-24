@@ -9,7 +9,7 @@ import (
 // readLoop handles frames after the handshake.
 func (connection *connection) readLoop(ctx context.Context, session *gatewaySession, token string) *closeReason {
 	limiter := newFrameLimiter()
-	throttle := &typingThrottle{}
+	loop := &loopState{token: token, throttle: &typingThrottle{}}
 	interval := connection.gateway.options.HeartbeatInterval
 	timedOut := &closeReason{closeTimedOut, "no heartbeat in time"}
 	for {
@@ -20,16 +20,28 @@ func (connection *connection) readLoop(ctx context.Context, session *gatewaySess
 		if !limiter.Allow() {
 			return &closeReason{closeRateLimited, "too many frames"}
 		}
-		if frame.Type == typeTyping && connection.gateway.options.Typing != nil {
-			if reason := connection.typing(ctx, session, frame, throttle); reason != nil {
-				return reason
-			}
-			continue
-		}
-		if reason := connection.handle(ctx, session, token, frame); reason != nil {
+		if reason := connection.route(ctx, session, loop, frame); reason != nil {
 			return reason
 		}
 	}
+}
+
+// loopState is what one connection's read loop keeps between frames.
+type loopState struct {
+	token    string
+	throttle *typingThrottle
+}
+
+// route sends a frame to the feature that handles it.
+func (connection *connection) route(ctx context.Context, session *gatewaySession, loop *loopState, frame clientFrame) *closeReason {
+	options := connection.gateway.options
+	switch {
+	case frame.Type == typeTyping && options.Typing != nil:
+		return connection.typing(ctx, session, frame, loop.throttle)
+	case frame.Type == typeVoiceSignal && options.Voice != nil:
+		return connection.voiceSignal(ctx, session, frame)
+	}
+	return connection.handle(ctx, session, loop.token, frame)
 }
 
 func (connection *connection) handle(ctx context.Context, session *gatewaySession, token string, frame clientFrame) *closeReason {

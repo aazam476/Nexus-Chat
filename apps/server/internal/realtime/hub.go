@@ -139,10 +139,12 @@ func (hub *Hub) PresenceOf(user store.User) Presence {
 	return computePresence(input, false)
 }
 
-// sweep forgets sessions past their resume window.
-func (hub *Hub) sweep() {
+// sweep forgets sessions past their resume window and returns the users
+// who no longer have any session.
+func (hub *Hub) sweep() []uuid.UUID {
 	hub.mutex.Lock()
 	defer hub.mutex.Unlock()
+	var departed []uuid.UUID
 	now := hub.clock.Now()
 	for id, session := range hub.sessions {
 		if !session.expired(now) {
@@ -153,8 +155,10 @@ func (hub *Hub) sweep() {
 		delete(state.sessions, id)
 		if len(state.sessions) == 0 {
 			delete(hub.users, session.userID)
+			departed = append(departed, session.userID)
 		}
 	}
+	return departed
 }
 
 // inputLocked gathers what the user's presence depends on.

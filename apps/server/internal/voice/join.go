@@ -187,3 +187,16 @@ func (service *Service) Room(ctx context.Context, room RoomID, userID uuid.UUID)
 func (service *Service) ServerRooms(serverID uuid.UUID) []Snapshot {
 	return service.rooms.inServer(serverID)
 }
+
+// VisibleServerRooms returns the server's occupied voice channels to one
+// of its members; anyone else gets ErrNotFound.
+func (service *Service) VisibleServerRooms(ctx context.Context, serverID uuid.UUID, userID uuid.UUID) ([]Snapshot, error) {
+	members, err := service.dependencies.Channels.ServerMemberIDs(ctx, serverID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(members, userID) {
+		return nil, ErrNotFound
+	}
+	return service.rooms.inServer(serverID), nil
+}

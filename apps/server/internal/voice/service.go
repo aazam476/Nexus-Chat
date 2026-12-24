@@ -92,8 +92,9 @@ type Signal struct {
 	Data json.RawMessage
 }
 
-// maximumSignal bounds a relayed signalling message.
-const maximumSignal = 64 << 10
+// maximumSignal bounds a relayed signalling message; the gateway's frame
+// limit is the same, so an SDP offer with every codec still fits.
+const maximumSignal = 16 << 10
 
 // Service runs voice rooms.
 type Service struct {

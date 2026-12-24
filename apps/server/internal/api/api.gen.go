@@ -640,6 +640,66 @@ func (e UserStatus) Valid() bool {
 	}
 }
 
+// Defines values for VoicePolicyMode.
+const (
+	VoicePolicyModeAuto VoicePolicyMode = "auto"
+	VoicePolicyModeP2p  VoicePolicyMode = "p2p"
+	VoicePolicyModeSfu  VoicePolicyMode = "sfu"
+)
+
+// Valid indicates whether the value is a known member of the VoicePolicyMode enum.
+func (e VoicePolicyMode) Valid() bool {
+	switch e {
+	case VoicePolicyModeAuto:
+		return true
+	case VoicePolicyModeP2p:
+		return true
+	case VoicePolicyModeSfu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceSettingsMode.
+const (
+	VoiceSettingsModeAuto VoiceSettingsMode = "auto"
+	VoiceSettingsModeP2p  VoiceSettingsMode = "p2p"
+	VoiceSettingsModeSfu  VoiceSettingsMode = "sfu"
+)
+
+// Valid indicates whether the value is a known member of the VoiceSettingsMode enum.
+func (e VoiceSettingsMode) Valid() bool {
+	switch e {
+	case VoiceSettingsModeAuto:
+		return true
+	case VoiceSettingsModeP2p:
+		return true
+	case VoiceSettingsModeSfu:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceTransport.
+const (
+	VoiceTransportP2p VoiceTransport = "p2p"
+	VoiceTransportSfu VoiceTransport = "sfu"
+)
+
+// Valid indicates whether the value is a known member of the VoiceTransport enum.
+func (e VoiceTransport) Valid() bool {
+	switch e {
+	case VoiceTransportP2p:
+		return true
+	case VoiceTransportSfu:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebAuthnKind.
 const (
 	WebAuthnKindPasskey     WebAuthnKind = "passkey"
@@ -2066,6 +2126,113 @@ type UserSummary struct {
 	Username    string             `json:"username"`
 }
 
+// VoiceJoin defines model for VoiceJoin.
+type VoiceJoin struct {
+	// Room `channel:<id>` or `conversation:<id>`.
+	Room string `json:"room"`
+}
+
+// VoiceModeration defines model for VoiceModeration.
+type VoiceModeration struct {
+	// MoveTo Another voice channel in this server.
+	MoveTo     *openapi_types.UUID `json:"moveTo,omitempty"`
+	ServerDeaf *bool               `json:"serverDeaf,omitempty"`
+	ServerMute *bool               `json:"serverMute,omitempty"`
+}
+
+// VoiceParticipant defines model for VoiceParticipant.
+type VoiceParticipant struct {
+	JoinedAt   time.Time          `json:"joinedAt"`
+	Screen     bool               `json:"screen"`
+	SelfDeaf   bool               `json:"selfDeaf"`
+	SelfMute   bool               `json:"selfMute"`
+	ServerDeaf bool               `json:"serverDeaf"`
+	ServerMute bool               `json:"serverMute"`
+	UserId     openapi_types.UUID `json:"userId"`
+	Video      bool               `json:"video"`
+}
+
+// VoicePermissions defines model for VoicePermissions.
+type VoicePermissions struct {
+	Deafen bool `json:"deafen"`
+	Move   bool `json:"move"`
+	Mute   bool `json:"mute"`
+	Screen bool `json:"screen"`
+	Speak  bool `json:"speak"`
+	Video  bool `json:"video"`
+}
+
+// VoicePolicy defines model for VoicePolicy.
+type VoicePolicy struct {
+	// Mode auto (mesh up to the cap, then LiveKit), sfu (always LiveKit) or p2p (always a mesh; joins over the cap are refused).
+	Mode   VoicePolicyMode `json:"mode"`
+	P2pCap int             `json:"p2pCap"`
+}
+
+// VoicePolicyMode auto (mesh up to the cap, then LiveKit), sfu (always LiveKit) or p2p (always a mesh; joins over the cap are refused).
+type VoicePolicyMode string
+
+// VoiceRoom defines model for VoiceRoom.
+type VoiceRoom struct {
+	// Participants In the order they joined.
+	Participants []VoiceParticipant `json:"participants"`
+	Room         string             `json:"room"`
+
+	// ServerId Set for voice channels.
+	ServerId *openapi_types.UUID `json:"serverId,omitempty"`
+
+	// Transport p2p (a mesh through coturn) or sfu (LiveKit).
+	Transport *VoiceTransport `json:"transport,omitempty"`
+}
+
+// VoiceRooms defines model for VoiceRooms.
+type VoiceRooms struct {
+	Rooms []VoiceRoom `json:"rooms"`
+}
+
+// VoiceSelfState defines model for VoiceSelfState.
+type VoiceSelfState struct {
+	Deaf   bool `json:"deaf"`
+	Mute   bool `json:"mute"`
+	Screen bool `json:"screen"`
+	Video  bool `json:"video"`
+}
+
+// VoiceSession defines model for VoiceSession.
+type VoiceSession struct {
+	// LiveKit Set when the room is on LiveKit.
+	LiveKit *struct {
+		// Path Where LiveKit is on this instance, e.g. `/livekit`.
+		Path  string `json:"path"`
+		Token string `json:"token"`
+	} `json:"liveKit,omitempty"`
+	May  VoicePermissions `json:"may"`
+	Room VoiceRoom        `json:"room"`
+
+	// Turn Set when the room is a P2P mesh. The TURN server is this instance's host.
+	Turn *struct {
+		Credential string `json:"credential"`
+		Port       int    `json:"port"`
+		Username   string `json:"username"`
+	} `json:"turn,omitempty"`
+}
+
+// VoiceSettings defines model for VoiceSettings.
+type VoiceSettings struct {
+	// Mode auto (mesh up to the cap, then LiveKit), sfu (always LiveKit) or p2p (always a mesh; joins over the cap are refused).
+	Mode   VoiceSettingsMode `json:"mode"`
+	P2pCap int               `json:"p2pCap"`
+
+	// TurnHealthy Whether coturn answers. Without it every call uses LiveKit.
+	TurnHealthy bool `json:"turnHealthy"`
+}
+
+// VoiceSettingsMode auto (mesh up to the cap, then LiveKit), sfu (always LiveKit) or p2p (always a mesh; joins over the cap are refused).
+type VoiceSettingsMode string
+
+// VoiceTransport p2p (a mesh through coturn) or sfu (LiveKit).
+type VoiceTransport string
+
 // WebAuthnCeremony defines model for WebAuthnCeremony.
 type WebAuthnCeremony struct {
 	CeremonyId openapi_types.UUID `json:"ceremonyId"`
@@ -2321,6 +2488,9 @@ type UpdateUploadSettingsJSONRequestBody = UploadSettings
 // SuspendUserJSONRequestBody defines body for SuspendUser for application/json ContentType.
 type SuspendUserJSONRequestBody = Suspension
 
+// UpdateVoiceSettingsJSONRequestBody defines body for UpdateVoiceSettings for application/json ContentType.
+type UpdateVoiceSettingsJSONRequestBody = VoicePolicy
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -2474,6 +2644,9 @@ type CreateServerRoleJSONRequestBody = RoleSpec
 // UpdateServerRoleJSONRequestBody defines body for UpdateServerRole for application/json ContentType.
 type UpdateServerRoleJSONRequestBody = RoleSpec
 
+// ModerateVoiceMemberJSONRequestBody defines body for ModerateVoiceMember for application/json ContentType.
+type ModerateVoiceMemberJSONRequestBody = VoiceModeration
+
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
 
@@ -2482,6 +2655,12 @@ type UpdateCurrentUserJSONRequestBody = UpdateProfileRequest
 
 // SetStatusJSONRequestBody defines body for SetStatus for application/json ContentType.
 type SetStatusJSONRequestBody = SetStatusRequest
+
+// JoinVoiceJSONRequestBody defines body for JoinVoice for application/json ContentType.
+type JoinVoiceJSONRequestBody = VoiceJoin
+
+// SetVoiceStateJSONRequestBody defines body for SetVoiceState for application/json ContentType.
+type SetVoiceStateJSONRequestBody = VoiceSelfState
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -2593,6 +2772,12 @@ type ServerInterface interface {
 	// SuspendUser Suspend an account
 	// (PUT /api/v1/admin/users/{userId}/suspension)
 	SuspendUser(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// GetVoiceSettings The instance's voice mode and P2P cap, and whether coturn answers
+	// (GET /api/v1/admin/voice)
+	GetVoiceSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateVoiceSettings Change the voice mode and P2P cap
+	// (PUT /api/v1/admin/voice)
+	UpdateVoiceSettings(w http.ResponseWriter, r *http.Request)
 	// Login Log in with a password
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -3001,6 +3186,12 @@ type ServerInterface interface {
 	// UpdateServerRole Change a role below your highest (MANAGE_ROLES)
 	// (PATCH /api/v1/servers/{serverId}/roles/{roleId})
 	UpdateServerRole(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID, roleId openapi_types.UUID)
+	// ListServerVoiceRooms The server's occupied voice channels
+	// (GET /api/v1/servers/{serverId}/voice)
+	ListServerVoiceRooms(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID)
+	// ModerateVoiceMember Server-mute, server-deafen or move someone in a voice channel
+	// (PATCH /api/v1/servers/{serverId}/voice/members/{userId})
+	ModerateVoiceMember(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID, userId openapi_types.UUID)
 	// GetSetupStatus Setup status
 	// (GET /api/v1/setup)
 	GetSetupStatus(w http.ResponseWriter, r *http.Request)
@@ -3031,6 +3222,21 @@ type ServerInterface interface {
 	// ClaimKeyPackages Take a key package for each of a user's devices
 	// (POST /api/v1/users/{userId}/key-packages/claim)
 	ClaimKeyPackages(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// JoinVoice Join a voice channel or a DM call, leaving any other
+	// (POST /api/v1/voice/join)
+	JoinVoice(w http.ResponseWriter, r *http.Request)
+	// LeaveVoice Leave the room you are in
+	// (POST /api/v1/voice/leave)
+	LeaveVoice(w http.ResponseWriter, r *http.Request)
+	// RejoinVoice Fresh credentials for the room you are in
+	// (POST /api/v1/voice/rejoin)
+	RejoinVoice(w http.ResponseWriter, r *http.Request)
+	// GetVoiceRoom Who is in a voice channel or DM call
+	// (GET /api/v1/voice/rooms/{room})
+	GetVoiceRoom(w http.ResponseWriter, r *http.Request, room string)
+	// SetVoiceState Set your own mute, deafen, video and screen share
+	// (PUT /api/v1/voice/state)
+	SetVoiceState(w http.ResponseWriter, r *http.Request)
 	// GetLiveness Liveness probe
 	// (GET /healthz)
 	GetLiveness(w http.ResponseWriter, r *http.Request)
@@ -3747,6 +3953,34 @@ func (siw *ServerInterfaceWrapper) SuspendUser(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SuspendUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVoiceSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetVoiceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoiceSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateVoiceSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVoiceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateVoiceSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7383,6 +7617,67 @@ func (siw *ServerInterfaceWrapper) UpdateServerRole(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListServerVoiceRooms operation middleware
+func (siw *ServerInterfaceWrapper) ListServerVoiceRooms(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListServerVoiceRooms(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ModerateVoiceMember operation middleware
+func (siw *ServerInterfaceWrapper) ModerateVoiceMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ModerateVoiceMember(w, r, serverId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSetupStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -7595,6 +7890,88 @@ func (siw *ServerInterfaceWrapper) ClaimKeyPackages(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ClaimKeyPackages(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// JoinVoice operation middleware
+func (siw *ServerInterfaceWrapper) JoinVoice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.JoinVoice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveVoice operation middleware
+func (siw *ServerInterfaceWrapper) LeaveVoice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveVoice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejoinVoice operation middleware
+func (siw *ServerInterfaceWrapper) RejoinVoice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejoinVoice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVoiceRoom operation middleware
+func (siw *ServerInterfaceWrapper) GetVoiceRoom(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "room" -------------
+	var room string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "room", r.PathValue("room"), &room, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "room", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoiceRoom(w, r, room)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetVoiceState operation middleware
+func (siw *ServerInterfaceWrapper) SetVoiceState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetVoiceState(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7936,6 +8313,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/notifications/scopes/{kind}/{scopeId}", wrapper.SetNotificationScope)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/admin/push", wrapper.GetPushSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/admin/push", wrapper.UpdatePushSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/voice/join", wrapper.JoinVoice)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/voice/rejoin", wrapper.RejoinVoice)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/voice/leave", wrapper.LeaveVoice)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/voice/state", wrapper.SetVoiceState)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/voice/rooms/{room}", wrapper.GetVoiceRoom)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/servers/{serverId}/voice", wrapper.ListServerVoiceRooms)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/servers/{serverId}/voice/members/{userId}", wrapper.ModerateVoiceMember)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/admin/voice", wrapper.GetVoiceSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/admin/voice", wrapper.UpdateVoiceSettings)
 
 	return m
 }
@@ -10375,6 +10761,113 @@ func (response SuspendUser422JSONResponse) VisitSuspendUserResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceSettingsRequestObject struct {
+}
+
+type GetVoiceSettingsResponseObject interface {
+	VisitGetVoiceSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetVoiceSettings200JSONResponse VoiceSettings
+
+func (response GetVoiceSettings200JSONResponse) VisitGetVoiceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetVoiceSettings401JSONResponse) VisitGetVoiceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetVoiceSettings403JSONResponse) VisitGetVoiceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVoiceSettingsRequestObject struct {
+	Body *UpdateVoiceSettingsJSONRequestBody
+}
+
+type UpdateVoiceSettingsResponseObject interface {
+	VisitUpdateVoiceSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateVoiceSettings204Response struct {
+}
+
+func (response UpdateVoiceSettings204Response) VisitUpdateVoiceSettingsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateVoiceSettings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateVoiceSettings400JSONResponse) VisitUpdateVoiceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVoiceSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateVoiceSettings401JSONResponse) VisitUpdateVoiceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVoiceSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateVoiceSettings403JSONResponse) VisitUpdateVoiceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -19836,6 +20329,150 @@ func (response UpdateServerRole422JSONResponse) VisitUpdateServerRoleResponse(w 
 	return err
 }
 
+type ListServerVoiceRoomsRequestObject struct {
+	ServerId openapi_types.UUID `json:"serverId"`
+}
+
+type ListServerVoiceRoomsResponseObject interface {
+	VisitListServerVoiceRoomsResponse(w http.ResponseWriter) error
+}
+
+type ListServerVoiceRooms200JSONResponse VoiceRooms
+
+func (response ListServerVoiceRooms200JSONResponse) VisitListServerVoiceRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServerVoiceRooms401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListServerVoiceRooms401JSONResponse) VisitListServerVoiceRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServerVoiceRooms404JSONResponse Error
+
+func (response ListServerVoiceRooms404JSONResponse) VisitListServerVoiceRoomsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ModerateVoiceMemberRequestObject struct {
+	ServerId openapi_types.UUID `json:"serverId"`
+	UserId   openapi_types.UUID `json:"userId"`
+	Body     *ModerateVoiceMemberJSONRequestBody
+}
+
+type ModerateVoiceMemberResponseObject interface {
+	VisitModerateVoiceMemberResponse(w http.ResponseWriter) error
+}
+
+type ModerateVoiceMember200JSONResponse VoiceRoom
+
+func (response ModerateVoiceMember200JSONResponse) VisitModerateVoiceMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ModerateVoiceMember400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ModerateVoiceMember400JSONResponse) VisitModerateVoiceMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ModerateVoiceMember401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ModerateVoiceMember401JSONResponse) VisitModerateVoiceMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ModerateVoiceMember403JSONResponse Error
+
+func (response ModerateVoiceMember403JSONResponse) VisitModerateVoiceMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ModerateVoiceMember404JSONResponse Error
+
+func (response ModerateVoiceMember404JSONResponse) VisitModerateVoiceMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ModerateVoiceMember409JSONResponse Error
+
+func (response ModerateVoiceMember409JSONResponse) VisitModerateVoiceMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSetupStatusRequestObject struct {
 }
 
@@ -20370,6 +21007,318 @@ func (response ClaimKeyPackages429JSONResponse) VisitClaimKeyPackagesResponse(w 
 	return err
 }
 
+type JoinVoiceRequestObject struct {
+	Body *JoinVoiceJSONRequestBody
+}
+
+type JoinVoiceResponseObject interface {
+	VisitJoinVoiceResponse(w http.ResponseWriter) error
+}
+
+type JoinVoice200JSONResponse VoiceSession
+
+func (response JoinVoice200JSONResponse) VisitJoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinVoice400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response JoinVoice400JSONResponse) VisitJoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinVoice401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response JoinVoice401JSONResponse) VisitJoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinVoice403JSONResponse Error
+
+func (response JoinVoice403JSONResponse) VisitJoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinVoice404JSONResponse Error
+
+func (response JoinVoice404JSONResponse) VisitJoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type JoinVoice409JSONResponse Error
+
+func (response JoinVoice409JSONResponse) VisitJoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LeaveVoiceRequestObject struct {
+}
+
+type LeaveVoiceResponseObject interface {
+	VisitLeaveVoiceResponse(w http.ResponseWriter) error
+}
+
+type LeaveVoice204Response struct {
+}
+
+func (response LeaveVoice204Response) VisitLeaveVoiceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LeaveVoice401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response LeaveVoice401JSONResponse) VisitLeaveVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejoinVoiceRequestObject struct {
+}
+
+type RejoinVoiceResponseObject interface {
+	VisitRejoinVoiceResponse(w http.ResponseWriter) error
+}
+
+type RejoinVoice200JSONResponse VoiceSession
+
+func (response RejoinVoice200JSONResponse) VisitRejoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejoinVoice401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RejoinVoice401JSONResponse) VisitRejoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejoinVoice409JSONResponse Error
+
+func (response RejoinVoice409JSONResponse) VisitRejoinVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceRoomRequestObject struct {
+	Room string `json:"room"`
+}
+
+type GetVoiceRoomResponseObject interface {
+	VisitGetVoiceRoomResponse(w http.ResponseWriter) error
+}
+
+type GetVoiceRoom200JSONResponse VoiceRoom
+
+func (response GetVoiceRoom200JSONResponse) VisitGetVoiceRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceRoom400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetVoiceRoom400JSONResponse) VisitGetVoiceRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceRoom401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetVoiceRoom401JSONResponse) VisitGetVoiceRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceRoom404JSONResponse Error
+
+func (response GetVoiceRoom404JSONResponse) VisitGetVoiceRoomResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVoiceStateRequestObject struct {
+	Body *SetVoiceStateJSONRequestBody
+}
+
+type SetVoiceStateResponseObject interface {
+	VisitSetVoiceStateResponse(w http.ResponseWriter) error
+}
+
+type SetVoiceState200JSONResponse VoiceRoom
+
+func (response SetVoiceState200JSONResponse) VisitSetVoiceStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVoiceState400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetVoiceState400JSONResponse) VisitSetVoiceStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVoiceState401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetVoiceState401JSONResponse) VisitSetVoiceStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVoiceState403JSONResponse Error
+
+func (response SetVoiceState403JSONResponse) VisitSetVoiceStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVoiceState409JSONResponse Error
+
+func (response SetVoiceState409JSONResponse) VisitSetVoiceStateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetLivenessRequestObject struct {
 }
 
@@ -20536,6 +21485,12 @@ type StrictServerInterface interface {
 	// SuspendUser Suspend an account
 	// (PUT /api/v1/admin/users/{userId}/suspension)
 	SuspendUser(ctx context.Context, request SuspendUserRequestObject) (SuspendUserResponseObject, error)
+	// GetVoiceSettings The instance's voice mode and P2P cap, and whether coturn answers
+	// (GET /api/v1/admin/voice)
+	GetVoiceSettings(ctx context.Context, request GetVoiceSettingsRequestObject) (GetVoiceSettingsResponseObject, error)
+	// UpdateVoiceSettings Change the voice mode and P2P cap
+	// (PUT /api/v1/admin/voice)
+	UpdateVoiceSettings(ctx context.Context, request UpdateVoiceSettingsRequestObject) (UpdateVoiceSettingsResponseObject, error)
 	// Login Log in with a password
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -20944,6 +21899,12 @@ type StrictServerInterface interface {
 	// UpdateServerRole Change a role below your highest (MANAGE_ROLES)
 	// (PATCH /api/v1/servers/{serverId}/roles/{roleId})
 	UpdateServerRole(ctx context.Context, request UpdateServerRoleRequestObject) (UpdateServerRoleResponseObject, error)
+	// ListServerVoiceRooms The server's occupied voice channels
+	// (GET /api/v1/servers/{serverId}/voice)
+	ListServerVoiceRooms(ctx context.Context, request ListServerVoiceRoomsRequestObject) (ListServerVoiceRoomsResponseObject, error)
+	// ModerateVoiceMember Server-mute, server-deafen or move someone in a voice channel
+	// (PATCH /api/v1/servers/{serverId}/voice/members/{userId})
+	ModerateVoiceMember(ctx context.Context, request ModerateVoiceMemberRequestObject) (ModerateVoiceMemberResponseObject, error)
 	// GetSetupStatus Setup status
 	// (GET /api/v1/setup)
 	GetSetupStatus(ctx context.Context, request GetSetupStatusRequestObject) (GetSetupStatusResponseObject, error)
@@ -20974,6 +21935,21 @@ type StrictServerInterface interface {
 	// ClaimKeyPackages Take a key package for each of a user's devices
 	// (POST /api/v1/users/{userId}/key-packages/claim)
 	ClaimKeyPackages(ctx context.Context, request ClaimKeyPackagesRequestObject) (ClaimKeyPackagesResponseObject, error)
+	// JoinVoice Join a voice channel or a DM call, leaving any other
+	// (POST /api/v1/voice/join)
+	JoinVoice(ctx context.Context, request JoinVoiceRequestObject) (JoinVoiceResponseObject, error)
+	// LeaveVoice Leave the room you are in
+	// (POST /api/v1/voice/leave)
+	LeaveVoice(ctx context.Context, request LeaveVoiceRequestObject) (LeaveVoiceResponseObject, error)
+	// RejoinVoice Fresh credentials for the room you are in
+	// (POST /api/v1/voice/rejoin)
+	RejoinVoice(ctx context.Context, request RejoinVoiceRequestObject) (RejoinVoiceResponseObject, error)
+	// GetVoiceRoom Who is in a voice channel or DM call
+	// (GET /api/v1/voice/rooms/{room})
+	GetVoiceRoom(ctx context.Context, request GetVoiceRoomRequestObject) (GetVoiceRoomResponseObject, error)
+	// SetVoiceState Set your own mute, deafen, video and screen share
+	// (PUT /api/v1/voice/state)
+	SetVoiceState(ctx context.Context, request SetVoiceStateRequestObject) (SetVoiceStateResponseObject, error)
 	// GetLiveness Liveness probe
 	// (GET /healthz)
 	GetLiveness(ctx context.Context, request GetLivenessRequestObject) (GetLivenessResponseObject, error)
@@ -21993,6 +22969,61 @@ func (sh *strictHandler) SuspendUser(w http.ResponseWriter, r *http.Request, use
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SuspendUserResponseObject); ok {
 		if err := validResponse.VisitSuspendUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoiceSettings operation middleware
+func (sh *strictHandler) GetVoiceSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetVoiceSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVoiceSettings(ctx, request.(GetVoiceSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoiceSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoiceSettingsResponseObject); ok {
+		if err := validResponse.VisitGetVoiceSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateVoiceSettings operation middleware
+func (sh *strictHandler) UpdateVoiceSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateVoiceSettingsRequestObject
+
+	var body UpdateVoiceSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateVoiceSettings(ctx, request.(UpdateVoiceSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateVoiceSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateVoiceSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateVoiceSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -25856,6 +26887,66 @@ func (sh *strictHandler) UpdateServerRole(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListServerVoiceRooms operation middleware
+func (sh *strictHandler) ListServerVoiceRooms(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID) {
+	var request ListServerVoiceRoomsRequestObject
+
+	request.ServerId = serverId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListServerVoiceRooms(ctx, request.(ListServerVoiceRoomsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListServerVoiceRooms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListServerVoiceRoomsResponseObject); ok {
+		if err := validResponse.VisitListServerVoiceRoomsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ModerateVoiceMember operation middleware
+func (sh *strictHandler) ModerateVoiceMember(w http.ResponseWriter, r *http.Request, serverId openapi_types.UUID, userId openapi_types.UUID) {
+	var request ModerateVoiceMemberRequestObject
+
+	request.ServerId = serverId
+	request.UserId = userId
+
+	var body ModerateVoiceMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ModerateVoiceMember(ctx, request.(ModerateVoiceMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ModerateVoiceMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ModerateVoiceMemberResponseObject); ok {
+		if err := validResponse.VisitModerateVoiceMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSetupStatus operation middleware
 func (sh *strictHandler) GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetSetupStatusRequestObject
@@ -26120,6 +27211,142 @@ func (sh *strictHandler) ClaimKeyPackages(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ClaimKeyPackagesResponseObject); ok {
 		if err := validResponse.VisitClaimKeyPackagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// JoinVoice operation middleware
+func (sh *strictHandler) JoinVoice(w http.ResponseWriter, r *http.Request) {
+	var request JoinVoiceRequestObject
+
+	var body JoinVoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.JoinVoice(ctx, request.(JoinVoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "JoinVoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(JoinVoiceResponseObject); ok {
+		if err := validResponse.VisitJoinVoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LeaveVoice operation middleware
+func (sh *strictHandler) LeaveVoice(w http.ResponseWriter, r *http.Request) {
+	var request LeaveVoiceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LeaveVoice(ctx, request.(LeaveVoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LeaveVoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LeaveVoiceResponseObject); ok {
+		if err := validResponse.VisitLeaveVoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejoinVoice operation middleware
+func (sh *strictHandler) RejoinVoice(w http.ResponseWriter, r *http.Request) {
+	var request RejoinVoiceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RejoinVoice(ctx, request.(RejoinVoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejoinVoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejoinVoiceResponseObject); ok {
+		if err := validResponse.VisitRejoinVoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoiceRoom operation middleware
+func (sh *strictHandler) GetVoiceRoom(w http.ResponseWriter, r *http.Request, room string) {
+	var request GetVoiceRoomRequestObject
+
+	request.Room = room
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVoiceRoom(ctx, request.(GetVoiceRoomRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoiceRoom")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoiceRoomResponseObject); ok {
+		if err := validResponse.VisitGetVoiceRoomResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetVoiceState operation middleware
+func (sh *strictHandler) SetVoiceState(w http.ResponseWriter, r *http.Request) {
+	var request SetVoiceStateRequestObject
+
+	var body SetVoiceStateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetVoiceState(ctx, request.(SetVoiceStateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetVoiceState")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetVoiceStateResponseObject); ok {
+		if err := validResponse.VisitSetVoiceStateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

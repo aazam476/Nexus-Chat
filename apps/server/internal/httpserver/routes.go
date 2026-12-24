@@ -30,6 +30,7 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/servers"
 	"github.com/aazam476/nexus-chat/apps/server/internal/setup"
 	"github.com/aazam476/nexus-chat/apps/server/internal/social"
+	"github.com/aazam476/nexus-chat/apps/server/internal/voice"
 )
 
 // Features holds the handler of every API feature.
@@ -55,6 +56,7 @@ type Features struct {
 	Servers       *servers.Handler
 	Setup         *setup.Handler
 	Social        *social.Handler
+	Voice         *voice.Handler
 }
 
 // Options configures NewHandler.
@@ -69,6 +71,9 @@ type Options struct {
 	// WebClient serves the web app at every path the API does not use; nil
 	// when the server runs without the web build.
 	WebClient http.Handler
+	// LiveKit forwards /livekit/... to LiveKit's signalling server; nil
+	// leaves the path to the web app.
+	LiveKit http.Handler
 }
 
 // Every feature's handler type is called Handler, and two embedded fields
@@ -95,6 +100,7 @@ type (
 	serversHandler       = servers.Handler
 	setupHandler         = setup.Handler
 	socialHandler        = social.Handler
+	voiceHandler         = voice.Handler
 )
 
 // handlers combines the feature handlers into one value that implements
@@ -122,6 +128,7 @@ type handlers struct {
 	*serversHandler
 	*setupHandler
 	*socialHandler
+	*voiceHandler
 }
 
 // Compile-time check that every OpenAPI operation has an implementation.
@@ -140,7 +147,7 @@ func NewHandler(features Features, options Options) http.Handler {
 			registrationHandler: features.Registration, setupHandler: features.Setup, serversHandler: features.Servers,
 			socialHandler: features.Social, conversationsHandler: features.Conversations, deliveryHandler: features.Delivery,
 			attachmentsHandler: features.Attachments, linkPreviewHandler: features.LinkPreviews, reportsHandler: features.Reports,
-			instanceAdminHandler: features.InstanceAdmin, pushHandler: features.Push,
+			instanceAdminHandler: features.InstanceAdmin, pushHandler: features.Push, voiceHandler: features.Voice,
 		},
 		[]api.StrictMiddlewareFunc{requireSession(options.Authenticator, options.Logger)},
 		api.StrictHTTPServerOptions{
@@ -153,6 +160,9 @@ func NewHandler(features Features, options Options) http.Handler {
 	}
 	if options.WebClient != nil {
 		mux.Handle("GET /", options.WebClient)
+	}
+	if options.LiveKit != nil {
+		mux.Handle(voice.LiveKitPath+"/", options.LiveKit)
 	}
 	routes := api.HandlerFromMux(strict, mux)
 	withMiddleware := clientip.Middleware(options.TrustedProxies, securityHeaders(allowCrossOrigin(limitRequestBodies(routes))))

@@ -21,14 +21,16 @@ type statusStore interface {
 
 // Sweeper does the hub's periodic housekeeping.
 type Sweeper struct {
-	hub    *Hub
-	store  statusStore
-	logger *slog.Logger
+	hub        *Hub
+	store      statusStore
+	departures Departures
+	logger     *slog.Logger
 }
 
-// NewSweeper returns a Sweeper for hub.
-func NewSweeper(hub *Hub, statuses statusStore, logger *slog.Logger) *Sweeper {
-	return &Sweeper{hub: hub, store: statuses, logger: logger}
+// NewSweeper returns a Sweeper for hub. departures, which may be nil, hears
+// about users whose last session is gone, so they leave voice calls.
+func NewSweeper(hub *Hub, statuses statusStore, departures Departures, logger *slog.Logger) *Sweeper {
+	return &Sweeper{hub: hub, store: statuses, departures: departures, logger: logger}
 }
 
 // Run sweeps every interval until ctx is cancelled. The caller starts it
@@ -46,10 +48,15 @@ func (sweeper *Sweeper) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// Sweep runs one round: forget sessions past their resume window, and
-// remove custom statuses that have expired, telling their owners' devices.
+// Sweep runs one round: forget sessions past their resume window, take
+// users with no session left out of calls, and remove custom statuses that
+// have expired, telling their owners' devices.
 func (sweeper *Sweeper) Sweep(ctx context.Context) {
-	sweeper.hub.sweep()
+	for _, userID := range sweeper.hub.sweep() {
+		if sweeper.departures != nil {
+			sweeper.departures.Disconnected(ctx, userID)
+		}
+	}
 	cleared, err := sweeper.store.ClearExpiredCustomStatuses(ctx, sweeper.hub.clock.Now())
 	if err != nil {
 		sweeper.logger.WarnContext(ctx, "could not clear expired custom statuses", slog.Any("error", err))

@@ -45,7 +45,10 @@ type GatewayOptions struct {
 	Logger   *slog.Logger
 	// Typing relays typing indicators; without it, typing frames get an
 	// unknown_type error.
-	Typing            TypingRelay
+	Typing TypingRelay
+	// Voice relays P2P call signalling; without it, voice_signal frames get
+	// an unknown_type error.
+	Voice             VoiceRelay
 	HeartbeatInterval time.Duration
 	IdentifyTimeout   time.Duration
 }

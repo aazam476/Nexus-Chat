@@ -37,6 +37,8 @@ tags:
     description: Reporting messages to moderators, with proof of who sent them (spec §4.7, ADR 0010).
   - name: notifications
     description: Push notifications and the user's notification settings (spec §4.10). Pushes carry only encrypted data.
+  - name: voice
+    description: Voice channels and DM calls, with video and screen share (spec §4.9, ADR 0009). Media is end-to-end encrypted on devices.
 paths:
   /api/v1/auth/login:
     post:
@@ -6223,6 +6225,278 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/voice/join:
+    post:
+      operationId: joinVoice
+      summary: Join a voice channel or a DM call, leaving any other
+      description: |
+        Returns the room and what this device needs for its transport: a LiveKit
+        token (reach LiveKit at the instance's `/livekit` path) or, for a P2P mesh,
+        a coturn credential. Joining the room you are in returns fresh credentials.
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceJoin"
+      responses:
+        "200":
+          description: Joined.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: You may not connect to this voice channel (`missing_permission`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such voice channel or conversation that you can see (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The call is at the admin's P2P cap (`call_full`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/voice/rejoin:
+    post:
+      operationId: rejoinVoice
+      summary: Fresh credentials for the room you are in
+      description: For a device that reconnects, or that must move to LiveKit after a `voice_transport` event.
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room and credentials.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: You are not in a room, or lost access to it (`not_in_call`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/voice/leave:
+    post:
+      operationId: leaveVoice
+      summary: Leave the room you are in
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Left, or you were not in a room.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/voice/state:
+    put:
+      operationId: setVoiceState
+      summary: Set your own mute, deafen, video and screen share
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceSelfState"
+      responses:
+        "200":
+          description: The room as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceRoom"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: You may not send video or share your screen here (`missing_permission`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: You are not in a room (`not_in_call`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/voice/rooms/{room}:
+    parameters:
+      - name: room
+        in: path
+        required: true
+        description: "`channel:<id>` or `conversation:<id>`."
+        schema:
+          type: string
+    get:
+      operationId: getVoiceRoom
+      summary: Who is in a voice channel or DM call
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The room; no participants when nobody is in it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceRoom"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such room that you can see (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/servers/{serverId}/voice:
+    parameters:
+      - name: serverId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listServerVoiceRooms
+      summary: The server's occupied voice channels
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Rooms with at least one participant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceRooms"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No such server, or you are not a member (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/servers/{serverId}/voice/members/{userId}:
+    parameters:
+      - name: serverId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: moderateVoiceMember
+      summary: Server-mute, server-deafen or move someone in a voice channel
+      description: Each change needs MUTE_MEMBERS, DEAFEN_MEMBERS or MOVE_MEMBERS in their channel; a move needs MOVE_MEMBERS in both, and the member must be allowed to connect to the target.
+      tags: [voice]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceModeration"
+      responses:
+        "200":
+          description: Their room as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceRoom"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: You lack the permission this needs (`missing_permission`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such voice channel that you can see (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The member is not in one of this server's voice channels (`not_in_call`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/admin/voice:
+    get:
+      operationId: getVoiceSettings
+      summary: The instance's voice mode and P2P cap, and whether coturn answers
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The voice settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      operationId: updateVoiceSettings
+      summary: Change the voice mode and P2P cap
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoicePolicy"
+      responses:
+        "204":
+          description: Changed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -8471,3 +8745,150 @@ components:
       type: string
       description: What others see. A user who chose invisible, or has no device connected, is offline.
       enum: [online, idle, dnd, offline]
+    VoiceJoin:
+      type: object
+      required: [room]
+      properties:
+        room:
+          type: string
+          description: "`channel:<id>` or `conversation:<id>`."
+    VoiceTransport:
+      type: string
+      description: p2p (a mesh through coturn) or sfu (LiveKit).
+      enum: [p2p, sfu]
+    VoiceParticipant:
+      type: object
+      required: [userId, selfMute, selfDeaf, serverMute, serverDeaf, video, screen, joinedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        selfMute:
+          type: boolean
+        selfDeaf:
+          type: boolean
+        serverMute:
+          type: boolean
+        serverDeaf:
+          type: boolean
+        video:
+          type: boolean
+        screen:
+          type: boolean
+        joinedAt:
+          type: string
+          format: date-time
+    VoiceRoom:
+      type: object
+      required: [room, participants]
+      properties:
+        room:
+          type: string
+        serverId:
+          type: string
+          format: uuid
+          description: Set for voice channels.
+        transport:
+          $ref: "#/components/schemas/VoiceTransport"
+        participants:
+          type: array
+          description: In the order they joined.
+          items:
+            $ref: "#/components/schemas/VoiceParticipant"
+    VoiceRooms:
+      type: object
+      required: [rooms]
+      properties:
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/VoiceRoom"
+    VoicePermissions:
+      type: object
+      required: [speak, video, screen, mute, deafen, move]
+      properties:
+        speak:
+          type: boolean
+        video:
+          type: boolean
+        screen:
+          type: boolean
+        mute:
+          type: boolean
+        deafen:
+          type: boolean
+        move:
+          type: boolean
+    VoiceSession:
+      type: object
+      required: [room, may]
+      properties:
+        room:
+          $ref: "#/components/schemas/VoiceRoom"
+        may:
+          $ref: "#/components/schemas/VoicePermissions"
+        liveKit:
+          type: object
+          description: Set when the room is on LiveKit.
+          required: [path, token]
+          properties:
+            path:
+              type: string
+              description: Where LiveKit is on this instance, e.g. `/livekit`.
+            token:
+              type: string
+        turn:
+          type: object
+          description: Set when the room is a P2P mesh. The TURN server is this instance's host.
+          required: [username, credential, port]
+          properties:
+            username:
+              type: string
+            credential:
+              type: string
+            port:
+              type: integer
+    VoiceSelfState:
+      type: object
+      required: [mute, deaf, video, screen]
+      properties:
+        mute:
+          type: boolean
+        deaf:
+          type: boolean
+        video:
+          type: boolean
+        screen:
+          type: boolean
+    VoiceModeration:
+      type: object
+      properties:
+        serverMute:
+          type: boolean
+        serverDeaf:
+          type: boolean
+        moveTo:
+          type: string
+          format: uuid
+          description: Another voice channel in this server.
+    VoicePolicy:
+      type: object
+      required: [mode, p2pCap]
+      properties:
+        mode:
+          type: string
+          description: auto (mesh up to the cap, then LiveKit), sfu (always LiveKit) or p2p (always a mesh; joins over the cap are refused).
+          enum: [auto, sfu, p2p]
+        p2pCap:
+          type: integer
+          minimum: 2
+          maximum: 8
+    VoiceSettings:
+      allOf:
+        - $ref: "#/components/schemas/VoicePolicy"
+        - type: object
+          required: [turnHealthy]
+          properties:
+            turnHealthy:
+              type: boolean
+              description: Whether coturn answers. Without it every call uses LiveKit.

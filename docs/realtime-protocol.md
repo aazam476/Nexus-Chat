@@ -97,13 +97,14 @@ nothing that matters.
 
 ## 4. Client → server frames
 
-| `type`      | `data`                                                        | Notes                                                                            |
-| ----------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `identify`  | `{ "token": "nxs_…" }`                                        | Starts a new gateway session                                                     |
-| `resume`    | `{ "token", "gatewaySessionId", "lastSequence" }`             | Continues a dropped session (§3)                                                 |
-| `heartbeat` | `{ "lastSequence": 41 }`                                      | `lastSequence` is informational; 0 before any event                              |
-| `activity`  | `{ "idle": true }`                                            | The device's user has been inactive for 10 minutes (`true`) or is back (`false`) |
-| `typing`    | `{ "conversationId": "0195…" }` or `{ "channelId": "0195…" }` | The user is typing there; sent at most every 3 s while they type (§4.1)          |
+| `type`         | `data`                                                        | Notes                                                                                 |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `identify`     | `{ "token": "nxs_…" }`                                        | Starts a new gateway session                                                          |
+| `resume`       | `{ "token", "gatewaySessionId", "lastSequence" }`             | Continues a dropped session (§3)                                                      |
+| `heartbeat`    | `{ "lastSequence": 41 }`                                      | `lastSequence` is informational; 0 before any event                                   |
+| `activity`     | `{ "idle": true }`                                            | The device's user has been inactive for 10 minutes (`true`) or is back (`false`)      |
+| `typing`       | `{ "conversationId": "0195…" }` or `{ "channelId": "0195…" }` | The user is typing there; sent at most every 3 s while they type (§4.1)               |
+| `voice_signal` | `{ "room": "channel:0195…", "to": "0195…", "data": {…} }`     | P2P call signalling (an SDP offer or answer, or an ICE candidate) for one peer (§4.2) |
 
 ### 4.1 Typing
 
@@ -121,6 +122,20 @@ arrives.
 In a server text channel the frame names the channel instead. Everyone else
 in the channel's audience group hears it, and only someone with
 `SEND_MESSAGES` there is heard.
+
+### 4.2 Voice signalling
+
+In a call that runs as a P2P mesh, devices set up their connections by
+sending each other SDP offers, answers and ICE candidates in `voice_signal`
+frames. The server checks that the sender and the user named by `to` are
+both in that room and that it is a mesh, sets `from`, and passes `data` on
+without reading it; the frame limit (16 KiB) applies. Anything else gets an
+`error` with code `invalid_signal` (a malformed room or user) or
+`not_in_call`. Rooms on LiveKit carry no signalling here: devices talk to
+LiveKit at the instance's `/livekit` path.
+
+Joining, leaving and changing mute or video go through the HTTP API
+(`/api/v1/voice/…`); the gateway only reports the results.
 
 ## 5. Server → client frames
 
@@ -143,6 +158,10 @@ replayed. Frames with `seq` are events.
 | `mls_messages`        | yes   | `{ "conversationId", "lastId" }`: new MLS messages up to `lastId`; fetch those after the last one this device has                                                                                       |
 | `typing_start`        | yes   | `{ "conversationId", "userId" }`, or `{ "channelId", "userId" }` in a server channel: another member is typing there (§4.1)                                                                             |
 | `read_update`         | yes   | `{ "conversationId", "lastReadId" }`, or `{ "channelId", "lastReadId" }` for a server channel: the user read it up to that live message on one of their devices                                         |
+| `voice_state`         | yes   | `VoiceRoom` from the HTTP API: who is in a voice channel (sent to its server's members) or a DM call (sent to the conversation's members) changed. An empty room has no `transport`                     |
+| `voice_transport`     | yes   | `{ "room", "transport": "sfu" }`: the call moved from a P2P mesh to LiveKit; get new credentials with `POST /api/v1/voice/rejoin` and reconnect                                                         |
+| `voice_signal`        | yes   | `{ "room", "from", "data" }`: P2P signalling from another participant (§4.2)                                                                                                                            |
+| `voice_moved`         | yes   | `{ "room" }`: a moderator moved you to another voice channel; join it with `POST /api/v1/voice/join`                                                                                                    |
 
 `CurrentUser` is the object from `GET /api/v1/users/me`. `Presence` is:
 

@@ -164,10 +164,10 @@ http:
 If the proxy runs outside Docker, replace `server:8080` with
 `127.0.0.1:8080` (or your `HTTP_PORT`).
 
-**Voice signaling.** LiveKit's signaling WebSocket will be served through
-the chat server itself (from milestone M9), so the same certificate and
-proxy rule cover it and no extra proxy configuration is needed. LiveKit's
-media ports (section 3) never go through the proxy.
+**Voice signaling.** LiveKit's signaling WebSocket is served through the
+chat server itself at `/livekit`, so the same certificate and proxy rule
+cover it and no extra proxy configuration is needed. LiveKit's media ports
+(section 3) never go through the proxy.
 
 ## 3. Sign-in providers (OpenID Connect)
 
@@ -188,7 +188,27 @@ registration mode still applies). Users with an existing account link the
 provider in their settings; accounts are never matched by email address.
 See [ADR 0016](adr/0016-oidc-sign-in.md) for the design.
 
-## 3a. Push notifications
+## 3a. Voice and video calls
+
+The Admin panel's **Voice** page picks how calls are carried (ADR 0009):
+
+- **Auto** (the default): small calls run peer to peer through coturn, and
+  a call moves to LiveKit for good once it passes the P2P cap (6 people by
+  default, 2 to 8) or more than three people send video or a screen.
+- **SFU**: every call uses LiveKit. coturn is not needed.
+- **P2P**: every call is peer to peer; joins over the cap are refused.
+
+Peer-to-peer calls need coturn (`docker compose --profile p2p up -d`). The
+server checks every 30 seconds whether coturn answers; while it does not,
+every call uses LiveKit, and the Voice page says so. Calls are end-to-end
+encrypted on the devices in every mode, so neither LiveKit nor coturn can
+listen.
+
+The server finds LiveKit at `http://livekit:7880` and coturn at
+`coturn:3479`, the Compose services. Set `LIVEKIT_URL` and `TURN_ADDRESS`
+in `.env` only if you run them elsewhere.
+
+## 3b. Push notifications
 
 The Admin panel's **Notifications** page picks how the instance sends them
 ([push-notifications.md](push-notifications.md)):
