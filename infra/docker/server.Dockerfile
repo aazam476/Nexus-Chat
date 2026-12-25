@@ -24,9 +24,12 @@ RUN pnpm --filter @nexus-chat/api-client build && pnpm --filter @nexus-chat/clie
 FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
 ARG TARGETOS
 ARG TARGETARCH
-WORKDIR /src
+# The repository's layout, so go.mod's replace of ../../libs/httpsignature
+# finds the library.
+WORKDIR /src/apps/server
 # Build the module on its own, without the repository's go.work.
 ENV GOWORK=off CGO_ENABLED=0
+COPY libs/httpsignature/ /src/libs/httpsignature/
 COPY apps/server/go.mod apps/server/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY apps/server/ ./
