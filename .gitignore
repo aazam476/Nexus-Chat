@@ -3,6 +3,10 @@ node_modules/
 dist/
 .turbo/
 
+# Server binaries, from running go build inside the module
+/apps/server/nexus-chat-server
+/apps/push-relay/nexus-chat-push-relay
+
 # Test and coverage output
 coverage/
 coverage.out
