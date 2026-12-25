@@ -39,9 +39,11 @@ export async function kickMember(
 ): Promise<void> {
   const { name, username } = member;
   await shown(page, "manage-members").click();
+  // The Members screen's own row: the settings screen underneath lists
+  // the same names to transfer the server to.
   await page
-    .getByRole("button", { name: new RegExp(name) })
-    .filter({ visible: true })
+    .getByTestId(/^member-/)
+    .filter({ hasText: name, visible: true })
     .first()
     .click();
   await shown(page, "member-reason").fill(reason);

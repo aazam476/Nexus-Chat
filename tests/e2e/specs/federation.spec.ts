@@ -250,9 +250,10 @@ async function callAcross(alba: Page, ruth: Page): Promise<void> {
 async function ban(page: Page, name: string, reason: string): Promise<void> {
   await shown(page, "server-settings").click();
   await shown(page, "manage-members").click();
+  // The Members screen's own row, not the settings screen's transfer list.
   await page
-    .getByRole("button", { name: new RegExp(name) })
-    .filter({ visible: true })
+    .getByTestId(/^member-/)
+    .filter({ hasText: name, visible: true })
     .first()
     .click();
   await shown(page, "member-reason").fill(reason);
