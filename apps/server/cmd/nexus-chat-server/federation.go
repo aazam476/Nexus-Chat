@@ -1,12 +1,11 @@
 package main
 
 import (
-	"crypto/tls"
 	"crypto/x509"
 	"fmt"
 	"net/http"
 	"os"
-	"time"
+	"path/filepath"
 
 	accountsstore "github.com/aazam476/nexus-chat/apps/server/internal/accounts/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/config"
@@ -19,11 +18,9 @@ import (
 	instanceconfigstore "github.com/aazam476/nexus-chat/apps/server/internal/instanceconfig/store"
 	"github.com/aazam476/nexus-chat/apps/server/internal/keypackages"
 	"github.com/aazam476/nexus-chat/apps/server/internal/platform/clock"
+	"github.com/aazam476/nexus-chat/apps/server/internal/platform/ratelimit"
 	"github.com/aazam476/nexus-chat/apps/server/internal/remoteusers"
 )
-
-// federationTimeout bounds every request to another instance.
-const federationTimeout = 15 * time.Second
 
 // federationParts is how this instance talks to others.
 type federationParts struct {
@@ -40,10 +37,11 @@ type federationParts struct {
 // newFederation builds the peer directory, the signing client, the
 // verifier of incoming requests and the remote accounts.
 func (app *application) newFederation(configuration config.Config) (*federationParts, error) {
-	httpClient, err := federationHTTPClient(configuration.FederationCAFile)
+	roots, err := federationRoots(configuration.FederationCAFile)
 	if err != nil {
 		return nil, err
 	}
+	httpClient := federation.NewHTTPClient(federation.NetworkOptions{Roots: roots, AllowPrivate: configuration.FederationAllowPrivate})
 	system := clock.System{}
 	settings := instanceconfig.NewService(instanceconfigstore.New(app.pool), system, configuration.Domain)
 	directory := federation.NewDirectory(httpClient, system)
@@ -57,19 +55,6 @@ func (app *application) newFederation(configuration config.Config) (*federationP
 		remote:   remoteusers.NewService(accountsstore.New(app.pool), client, system),
 		outbox:   federationevents.NewOutbox(eventsstore.New(app.pool), client, system, app.logger),
 	}, nil
-}
-
-// federationHTTPClient trusts the system's CAs, plus caFile's when set.
-func federationHTTPClient(caFile string) (*http.Client, error) {
-	transport := http.DefaultTransport.(*http.Transport).Clone() //nolint:forcetypeassert // the default transport is always this type
-	pool, err := federationRoots(caFile)
-	if err != nil {
-		return nil, err
-	}
-	if pool != nil {
-		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
-	}
-	return &http.Client{Transport: transport, Timeout: federationTimeout}, nil
 }
 
 // federationRoots are the system's root certificates and those in
@@ -106,9 +91,16 @@ func (app *application) federationAPI(api http.Handler) http.Handler {
 }
 
 // federatedProxy relays devices' requests to servers on other instances.
-func (app *application) federatedProxy() http.Handler {
+func (app *application) federatedProxy(configuration config.Config) http.Handler {
+	system := clock.System{}
 	return federationapi.NewProxy(federationapi.ProxyDependencies{
 		Authenticator: app.sessions, Accounts: accountsstore.New(app.pool), Sender: app.client,
-		Instances: eventsstore.New(app.pool), Clock: clock.System{}, Logger: app.logger, Media: app.client,
+		Instances: eventsstore.New(app.pool), Clock: system, Logger: app.logger, Media: app.client,
+		Files: federationapi.Files{
+			Directory: filepath.Join(configuration.DataDirectory, "relay"),
+			Limits:    instanceconfig.NewService(instanceconfigstore.New(app.pool), system, configuration.Domain),
+			// As for files sent here: 60 a minute, bursts of 20.
+			Limiter: ratelimit.New(ratelimit.PerMinute(60, 20), system),
+		},
 	})
 }

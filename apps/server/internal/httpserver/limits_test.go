@@ -40,10 +40,19 @@ func TestAttachmentTransfersAreLimitedByTheirOwnFeature(t *testing.T) {
 	}))
 	large := strings.Repeat("a", MaximumRequestBody+1)
 
-	for _, path := range []string{"/api/v1/conversations/c1/attachments", "/api/v1/conversations/c1/attachments/a1"} {
+	for _, path := range []string{
+		"/api/v1/conversations/c1/attachments", "/api/v1/conversations/c1/attachments/a1",
+		"/federated/other.example/api/v1/conversations/c1/attachments",
+		"/federation/v1/act?method=POST&path=%2Fapi%2Fv1%2Fconversations%2Fc1%2Fattachments%3Fsize%3D5",
+	} {
 		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader(large)))
 		assert.Equal(t, MaximumRequestBody+1, read, path)
 	}
-	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/conversations/c1/attachments/a1/x", strings.NewReader(large)))
-	assert.Equal(t, MaximumRequestBody, read, "anything else keeps the usual limit")
+	for _, path := range []string{
+		"/api/v1/conversations/c1/attachments/a1/x", "/federated/other.example/api/v1/servers",
+		"/federation/v1/act?path=%2Fapi%2Fv1%2Fservers", "/federation/v1/events?path=%2Fapi%2Fv1%2Fconversations%2Fc1%2Fattachments",
+	} {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader(large)))
+		assert.Equal(t, MaximumRequestBody, read, "%s keeps the usual limit", path)
+	}
 }

@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/aazam476/nexus-chat/apps/server/internal/platform/publicnet"
 )
 
 // Limits on fetching.
@@ -18,6 +20,7 @@ const (
 	maximumPageBytes  = 1 << 20
 	maximumImageBytes = 5 << 20
 	maximumRedirects  = 3
+	connectTimeout    = 5 * time.Second
 	fetchTimeout      = 8 * time.Second
 )
 
@@ -61,11 +64,8 @@ type Options struct {
 
 // NewService returns a Service whose fetches reach only allowed addresses.
 func NewService(options Options) *Service {
-	allow := options.Allow
-	if allow == nil {
-		allow = publicAddress
-	}
-	transport := &http.Transport{DialContext: guardedDialer(allow).DialContext, Proxy: nil, ResponseHeaderTimeout: fetchTimeout}
+	dialer := publicnet.Dialer(connectTimeout, options.Allow)
+	transport := &http.Transport{DialContext: dialer.DialContext, Proxy: nil, ResponseHeaderTimeout: fetchTimeout}
 	client := &http.Client{
 		Transport: transport,
 		Timeout:   fetchTimeout,

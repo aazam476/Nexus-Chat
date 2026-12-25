@@ -65,8 +65,23 @@ func NewVerifier(directory *Directory, policies Policies, now clock.Clock) *Veri
 
 // Verify checks req: the policy first, so a denied instance costs no
 // crypto work, then the signature against the sender's published keys,
-// then the nonce and the actor.
+// then the nonce and the actor. It reads the body only for a sender whose
+// signature is good.
 func (verifier *Verifier) Verify(req *http.Request) (Caller, error) {
+	return verifier.verify(req, httpsignature.Federation().Verify)
+}
+
+// VerifyHead is Verify for a file of any size, without reading it: the body
+// then ends in an error when it is not the one the sender signed, so
+// nothing read from it may take effect before its end.
+func (verifier *Verifier) VerifyHead(req *http.Request) (Caller, error) {
+	return verifier.verify(req, httpsignature.Federation().VerifyHead)
+}
+
+// signatureCheck is Verify or VerifyHead of the signature profile.
+type signatureCheck func(req *http.Request, lookup httpsignature.KeyLookup) (httpsignature.Details, error)
+
+func (verifier *Verifier) verify(req *http.Request, check signatureCheck) (Caller, error) {
 	origin := req.Header.Get("Nexus-Origin")
 	if !domainPattern.MatchString(origin) {
 		return Caller{}, ErrUnauthenticated
@@ -78,7 +93,7 @@ func (verifier *Verifier) Verify(req *http.Request) (Caller, error) {
 	if !allowed(policy, origin) {
 		return Caller{}, ErrDenied
 	}
-	details, err := httpsignature.Federation().Verify(req, verifier.keysOf(req.Context(), origin))
+	details, err := check(req, verifier.keysOf(req.Context(), origin))
 	if err != nil {
 		return Caller{}, errors.Join(ErrUnauthenticated, err)
 	}

@@ -1,7 +1,8 @@
 import { addressOf, instanceOfLink } from "../federation/address";
 import { remoteMessagingApi } from "../federation/remoteApi";
-import { relayedClient } from "../federation/remoteInstance";
+import { openInstance, relayedClient } from "../federation/remoteInstance";
 import type { MessagingApi } from "../messaging/engine/api";
+import type { Messenger } from "../messaging/messenger";
 import { unwrapFederated } from "../realtime/gatewayClient";
 import { fakeServer } from "../testing/fakeServer";
 
@@ -126,5 +127,42 @@ describe("the relayed client", () => {
       ["/federated/other.example/api/v1/instance", "Bearer token"],
       ["/federated/other.example/api/v1/instance", null],
     ]);
+  });
+});
+
+describe("opening another instance", () => {
+  const theirs = {
+    domain: "other.example",
+    signingKey: "",
+    limits: { groupDmMaxMembers: 25, attachmentMaxBytes: 50 },
+  };
+
+  /** Opens other.example from a home whose own attachment limit is `limit`, and returns the limit in use there. */
+  async function limitFrom(limit: number | undefined): Promise<number | undefined> {
+    const server = fakeServer();
+    server.answer("GET /federated/other.example/api/v1/instance", { status: 200, body: theirs });
+    server.answer("GET /federated/other.example/api/v1/users/me", { status: 200, body: { id: "me" } });
+    const messenger = {
+      context: { api: {} },
+      sibling: () => ({ learn: () => undefined }),
+    } as unknown as Messenger;
+    const opened = await openInstance(
+      {
+        address: "https://chat.example.com",
+        token: () => "token",
+        messenger,
+        createApi: () => ({}) as MessagingApi,
+        attachmentMaxBytes: limit,
+        fetch: server.fetch,
+      },
+      "other.example",
+    );
+    return opened?.info.limits.attachmentMaxBytes;
+  }
+
+  it("takes the smaller attachment limit, since files pass through the home instance", async () => {
+    expect(await limitFrom(20)).toBe(20);
+    expect(await limitFrom(80)).toBe(50);
+    expect(await limitFrom(undefined)).toBe(50);
   });
 });

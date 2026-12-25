@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -35,9 +36,10 @@ type Accounts interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (accountsstore.User, error)
 }
 
-// Sender sends signed requests to other instances; *federation.Client is one.
+// Sender sends signed requests to other instances and passes their answers
+// on as they arrive; *federation.Client is one.
 type Sender interface {
-	Do(ctx context.Context, domain string, request federation.Request) (*http.Response, error)
+	Stream(ctx context.Context, domain string, request federation.Request) (*http.Response, error)
 }
 
 // Instances records which instances local users use servers on.
@@ -51,8 +53,10 @@ type ProxyDependencies struct {
 	Accounts      Accounts
 	Sender        Sender
 	Instances     Instances
-	Clock         clock.Clock
-	Logger        *slog.Logger
+	// Files passes on the files devices send.
+	Files  Files
+	Clock  clock.Clock
+	Logger *slog.Logger
 	// Media relays LiveKit signalling to other instances; nil turns it off.
 	Media MediaPeers
 }
@@ -99,18 +103,17 @@ func (proxy *Proxy) relayAPI(writer http.ResponseWriter, request *http.Request, 
 	if request.URL.RawQuery != "" {
 		path += "?" + request.URL.RawQuery
 	}
-	body, err := io.ReadAll(request.Body)
-	if err != nil {
-		writeError(writer, http.StatusRequestEntityTooLarge, "request_too_large", "The request is too large.")
-		return
-	}
 	query := url.Values{actMethod: {request.Method}, actPath: {path}, actDevice: {device.String()}}
 	if contentType := request.Header.Get("Content-Type"); contentType != "" {
 		query.Set(actContentType, contentType)
 	}
-	response, err := proxy.dependencies.Sender.Do(request.Context(), domain, federation.Request{
-		Method: http.MethodPost, Path: "/act?" + query.Encode(), Actor: user.Username, Body: body,
-	})
+	acting := federation.Request{Method: http.MethodPost, Path: "/act?" + query.Encode(), Actor: user.Username}
+	done, ok := proxy.takeBody(writer, request, user.ID, &acting)
+	if !ok {
+		return
+	}
+	defer done()
+	response, err := proxy.dependencies.Sender.Stream(request.Context(), domain, acting)
 	if err != nil {
 		proxy.unreachable(writer, request, domain, err)
 		return
@@ -120,6 +123,25 @@ func (proxy *Proxy) relayAPI(writer http.ResponseWriter, request *http.Request, 
 		proxy.record(request.Context(), user.ID, domain)
 	}
 	relay(writer, response)
+}
+
+// takeBody makes the device's request's body acting's, answering itself
+// when it cannot. The caller calls the returned function when done with it.
+func (proxy *Proxy) takeBody(
+	writer http.ResponseWriter, request *http.Request, userID uuid.UUID, acting *federation.Request,
+) (func(), bool) {
+	if sendsFile(request.Method, ServedPath(request)) {
+		file, remove := proxy.receive(writer, request, userID)
+		acting.File = file
+		return remove, file != nil
+	}
+	body, err := io.ReadAll(request.Body)
+	if err != nil {
+		writeError(writer, http.StatusRequestEntityTooLarge, "request_too_large", "The request is too large.")
+		return nil, false
+	}
+	acting.Body = body
+	return func() {}, true
 }
 
 // record notes that userID uses a server on domain, so domain's events
@@ -158,8 +180,7 @@ func (proxy *Proxy) signedIn(writer http.ResponseWriter, request *http.Request) 
 		user, err = proxy.dependencies.Accounts.GetUserByID(request.Context(), found.UserID)
 	}
 	if err != nil {
-		proxy.dependencies.Logger.ErrorContext(request.Context(), "federated request failed", slog.Any("error", err))
-		writeError(writer, http.StatusInternalServerError, "internal_error", "Something went wrong on the server.")
+		proxy.fail(writer, request, err)
 		return accountsstore.User{}, uuid.Nil, false
 	}
 	return user, found.ID, true
@@ -179,15 +200,22 @@ func (proxy *Proxy) unreachable(writer http.ResponseWriter, request *http.Reques
 	}
 }
 
-// relay copies the other instance's answer to the device.
+// relay copies the other instance's answer to the device. An answer that
+// breaks off midway breaks the device's connection off too: ending it
+// normally would pass off what arrived as all of it.
 func relay(writer http.ResponseWriter, response *http.Response) {
+	headers := writer.Header()
 	for _, header := range []string{"Content-Type", "Content-Disposition", "Cache-Control", "Retry-After"} {
 		if value := response.Header.Get(header); value != "" {
-			writer.Header().Set(header, value)
+			headers.Set(header, value)
 		}
 	}
-	writer.Header().Set("Content-Security-Policy", foreignContentPolicy)
+	if response.ContentLength > 0 {
+		headers.Set("Content-Length", strconv.FormatInt(response.ContentLength, 10))
+	}
+	headers.Set("Content-Security-Policy", foreignContentPolicy)
 	writer.WriteHeader(response.StatusCode)
-	// The status line is sent; a broken copy cannot be reported.
-	_, _ = io.Copy(writer, response.Body)
+	if _, err := io.Copy(writer, response.Body); err != nil {
+		panic(http.ErrAbortHandler) // how net/http is told to break off
+	}
 }

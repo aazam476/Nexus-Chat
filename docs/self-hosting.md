@@ -218,6 +218,13 @@ set `FEDERATION_CA_FILE` in `.env` to that CA's PEM file, which the server
 then trusts for other instances as well, and when it checks its own
 certificate's chain.
 
+Your server connects to other instances directly, never through an HTTP
+proxy, and only at public addresses: any domain can claim to be an instance,
+and would otherwise have your server open connections inside your network.
+Instances that federate within one private network need
+`FEDERATION_ALLOW_PRIVATE_ADDRESSES=true`. Your server follows no redirects
+from them either way.
+
 Members of your servers whose home is another instance call through your
 LiveKit, like everyone else: their own instance relays the signalling
 (at `/federated/{your domain}/livekit`), and their media comes straight to

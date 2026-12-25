@@ -65,6 +65,11 @@ type Config struct {
 	// other instances (FEDERATION_CA_FILE), for test networks with their
 	// own CA; empty trusts the system's CAs only.
 	FederationCAFile string
+	// FederationAllowPrivate also reaches instances at private and local
+	// addresses (FEDERATION_ALLOW_PRIVATE_ADDRESSES), for a federation
+	// inside one network. Off, a hostile domain cannot use this instance to
+	// reach its own network.
+	FederationAllowPrivate bool
 }
 
 // Getenv looks up an environment variable. os.Getenv satisfies it; tests
@@ -106,6 +111,8 @@ func Load(getenv Getenv) (Config, error) {
 	collect(err)
 	collect(readMediaAddresses(getenv, &config))
 	config.FederationCAFile = getenv("FEDERATION_CA_FILE")
+	config.FederationAllowPrivate, err = parseSwitch("FEDERATION_ALLOW_PRIVATE_ADDRESSES", getenv("FEDERATION_ALLOW_PRIVATE_ADDRESSES"))
+	collect(err)
 	collect(ValidateDomain(config.Domain))
 
 	if len(problems) > 0 {
@@ -167,6 +174,18 @@ func parseGroupSize(value string) (int, error) {
 		return 0, fmt.Errorf("GROUP_DM_MAX_MEMBERS %q must be a number between 3 and %d", value, MaximumGroupDMMembers)
 	}
 	return size, nil
+}
+
+// parseSwitch reads a setting that is off unless it says "true".
+func parseSwitch(name, value string) (bool, error) {
+	switch strings.TrimSpace(value) {
+	case "", "false":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, fmt.Errorf("%s %q must be true or false", name, value)
+	}
 }
 
 func parseLogLevel(value string) (slog.Level, error) {

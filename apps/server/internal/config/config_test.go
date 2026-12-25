@@ -34,6 +34,7 @@ func TestLoadUsesDefaultsForOptionalVariables(t *testing.T) {
 	assert.Equal(t, slog.LevelInfo, config.LogLevel)
 	assert.Equal(t, DefaultGroupDMMaxMembers, config.GroupDMMaxMembers)
 	assert.Empty(t, config.TrustedProxies)
+	assert.False(t, config.FederationAllowPrivate, "other instances are reached at public addresses only")
 	assert.Equal(t, "postgres://nexuschat:change-me@postgres:5432/nexuschat?sslmode=disable", config.DatabaseURL)
 }
 
@@ -54,9 +55,14 @@ func TestLoadReadsEveryOptionalVariable(t *testing.T) {
 		"PUSH_RELAY_URL":       "https://push.example.com/",
 		"LIVEKIT_URL":          "https://media.internal:7880",
 		"TURN_ADDRESS":         "turn.internal:3479",
+		"FEDERATION_CA_FILE":   "/ca/ca.pem",
+
+		"FEDERATION_ALLOW_PRIVATE_ADDRESSES": "true",
 	}))
 
 	require.NoError(t, err)
+	assert.Equal(t, "/ca/ca.pem", config.FederationCAFile)
+	assert.True(t, config.FederationAllowPrivate)
 	assert.Equal(t, "https://media.internal:7880", config.LiveKitURL.String())
 	assert.Equal(t, "turn.internal:3479", config.TURNAddress)
 	assert.Equal(t, "https://push.example.com", config.PushRelayURL)
@@ -104,6 +110,7 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{"group DMs too small", map[string]string{"GROUP_DM_MAX_MEMBERS": "2"}, "GROUP_DM_MAX_MEMBERS"},
 		{"group DMs too large", map[string]string{"GROUP_DM_MAX_MEMBERS": "101"}, "GROUP_DM_MAX_MEMBERS"},
 		{"group DM size not a number", map[string]string{"GROUP_DM_MAX_MEMBERS": "many"}, "GROUP_DM_MAX_MEMBERS"},
+		{"private federation addresses not a switch", map[string]string{"FEDERATION_ALLOW_PRIVATE_ADDRESSES": "yes"}, "must be true or false"},
 		{"database url wrong scheme", map[string]string{"DATABASE_URL": "mysql://u:p@host/db"}, "DATABASE_URL"},
 		{"database url without host", map[string]string{"DATABASE_URL": "postgres:///db"}, "DATABASE_URL"},
 		{"database url unparsable", map[string]string{"DATABASE_URL": "postgres://u:p@[::1/db"}, "DATABASE_URL"},

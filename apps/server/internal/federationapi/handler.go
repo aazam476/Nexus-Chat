@@ -21,6 +21,9 @@ const Prefix = "/federation/v1"
 // Verifier checks incoming requests; *federation.Verifier is one.
 type Verifier interface {
 	Verify(req *http.Request) (federation.Caller, error)
+	// VerifyHead checks a request with a file, whose body then fails at its
+	// end when it is not the one the sender signed.
+	VerifyHead(req *http.Request) (federation.Caller, error)
 }
 
 // Users finds this instance's accounts by username.
@@ -74,7 +77,7 @@ type callerKey struct{}
 // requests through api, this instance's own API.
 func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
 	handler := &Handler{dependencies: dependencies, mux: http.NewServeMux(), api: api}
-	handler.mux.HandleFunc("POST "+Prefix+"/act", handler.act)
+	handler.mux.HandleFunc("POST "+actRoute, handler.act)
 	handler.mux.HandleFunc("POST "+Prefix+"/events", handler.events)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}", handler.profile)
 	handler.mux.HandleFunc("GET "+Prefix+"/users/{name}/identity", handler.identity)
@@ -87,7 +90,11 @@ func NewHandler(dependencies Dependencies, api http.Handler) *Handler {
 
 // ServeHTTP verifies the request, then serves it.
 func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	caller, err := handler.dependencies.Verifier.Verify(request)
+	verify := handler.dependencies.Verifier.Verify
+	if request.URL.Path == actRoute && sendsFile(request.URL.Query().Get(actMethod), ServedPath(request)) {
+		verify = handler.dependencies.Verifier.VerifyHead
+	}
+	caller, err := verify(request)
 	if err != nil {
 		handler.refuse(writer, request, err)
 		return

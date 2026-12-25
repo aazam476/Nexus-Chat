@@ -2,12 +2,14 @@
  * Two instances that federate (tests/federation/run.sh): Ruth's home is
  * other.test, where she runs a server; Alba's home is home.test. Alba
  * joins Ruth's server with its invite link, through her own instance,
- * reads the history from before she came, and the two chat and react,
- * end-to-end encrypted across the instances, and call each other through
+ * reads the history from before she came, and the two chat, react and send
+ * files, end-to-end encrypted across the instances, and call each other through
  * other.test's LiveKit. Then Ruth bans her. Kai (home.test) and Noor
  * (other.test) become friends across the instances and message each other
  * in a DM that Noor's instance hosts.
  */
+import { readFile } from "node:fs/promises";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectAccessible } from "../src/accessibility.js";
@@ -127,6 +129,8 @@ test("people of two instances share a server, end to end encrypted, until one is
 
   await joinAcross(alba, ruth);
   await chatAcross(alba, ruth);
+  await sendFile(alba, ruth, "from-home.bin");
+  await sendFile(ruth, alba, "from-other.bin");
   await shown(ruth, "channel-back").click();
   await shown(alba, "channel-back").click();
   await callAcross(alba, ruth);
@@ -214,6 +218,25 @@ async function chatAcross(alba: Page, ruth: Page): Promise<void> {
   await sendMessage(ruth, "Welcome over");
   await expectMessage(alba, "Welcome over");
   await expectAccessible(alba);
+}
+
+/**
+ * `from` posts a file in the channel both have open, and `to` saves it
+ * whole. It is over 1 MiB, more than instances hold in memory between them.
+ */
+async function sendFile(from: Page, to: Page, name: string): Promise<void> {
+  const content = Buffer.alloc(3 * 1024 * 1024, name);
+  const chooser = from.waitForEvent("filechooser");
+  await shown(from, "attach-file").click();
+  await (await chooser).setFiles({ name, mimeType: "application/octet-stream", buffer: content });
+  await expect(from.getByText(new RegExp(name)).filter({ visible: true }).first()).toBeVisible();
+  await shown(from, "composer-send").click();
+  const received = to.getByRole("button", { name: new RegExp(name) }).filter({ visible: true });
+  await expect(received).toBeVisible({ timeout: 60_000 });
+  const download = to.waitForEvent("download");
+  await received.click();
+  const saved = await readFile(await (await download).path());
+  expect(saved.equals(content), "the whole file arrived").toBe(true);
 }
 
 /** Opens the open server's voice channel `name` and joins its call. */

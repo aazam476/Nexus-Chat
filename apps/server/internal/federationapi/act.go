@@ -27,6 +27,9 @@ const (
 	actContentType = "content_type"
 )
 
+// actRoute is where act requests are sent.
+const actRoute = Prefix + "/act"
+
 // actMethodAllowed reports whether method is one the API uses.
 func actMethodAllowed(method string) bool {
 	switch method {

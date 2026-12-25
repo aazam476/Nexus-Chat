@@ -27,6 +27,10 @@ func (v verifier) Verify(*http.Request) (federation.Caller, error) {
 	return federation.Caller{Domain: "other.example"}, v.err
 }
 
+func (v verifier) VerifyHead(request *http.Request) (federation.Caller, error) {
+	return v.Verify(request)
+}
+
 type users map[string]accountsstore.User
 
 func (u users) GetUserByUsername(_ context.Context, name string) (accountsstore.User, error) {

@@ -149,6 +149,9 @@ func relayValidation(writer http.ResponseWriter, request *http.Request, transpor
 	headers.Set("Content-Security-Policy", foreignContentPolicy)
 	headers.Set("Content-Disposition", "attachment")
 	headers.Set("Cache-Control", "no-store")
+	// For the desktop app, whose pages have an origin of their own. The
+	// answer depends on nothing but the address asked for.
+	headers.Set("Access-Control-Allow-Origin", "*")
 	writer.WriteHeader(response.StatusCode)
 	// The status line is sent; a broken copy cannot be reported.
 	_, _ = writer.Write(body)

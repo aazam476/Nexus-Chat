@@ -20,9 +20,21 @@ import (
 	"github.com/aazam476/nexus-chat/apps/server/internal/remoteusers"
 )
 
-type actor struct{ caller federation.Caller }
+// actor verifies every request as caller's, and counts how: heads are
+// requests whose body was left to be checked as it is read.
+type actor struct {
+	caller federation.Caller
+	heads  *int
+}
 
 func (a actor) Verify(*http.Request) (federation.Caller, error) { return a.caller, nil }
+
+func (a actor) VerifyHead(*http.Request) (federation.Caller, error) {
+	if a.heads != nil {
+		*a.heads++
+	}
+	return a.caller, nil
+}
 
 type accounts struct {
 	id  uuid.UUID
@@ -121,5 +133,37 @@ func TestActReportsUsersItCannotResolve(t *testing.T) {
 		recorder := act(handler, url.Values{actMethod: {"GET"}, actPath: {"/api/v1/servers"}, actDevice: {uuid.NewString()}}, "")
 		assert.Equal(t, status, recorder.Code, err.Error())
 		assert.Nil(t, api.request)
+	}
+}
+
+func TestOnlyFilesAreNotHeldInMemory(t *testing.T) {
+	heads := 0
+	handler := NewHandler(Dependencies{
+		Verifier: actor{caller: federation.Caller{Domain: "home.example", Actor: "ada"}, heads: &heads},
+		Remote:   &accounts{id: uuid.New()}, Logger: slog.New(slog.DiscardHandler),
+	}, &innerAPI{})
+	upload := "/api/v1/conversations/" + uuid.NewString() + "/attachments"
+	send := func(method, path string) int {
+		heads = 0
+		recorder := act(handler, url.Values{actMethod: {method}, actPath: {path}, actDevice: {uuid.NewString()}}, "ciphertext")
+		require.Equal(t, http.StatusCreated, recorder.Code)
+		return heads
+	}
+
+	assert.Equal(t, 1, send(http.MethodPost, upload+"?size=10"))
+	assert.Zero(t, send(http.MethodGet, upload+"/"+uuid.NewString()), "a download has no body")
+	assert.Zero(t, send(http.MethodPost, "/api/v1/servers?x="+upload), "only the path counts")
+}
+
+func TestTheServedPathIsTheOneTheAPISees(t *testing.T) {
+	for target, want := range map[string]string{
+		"/api/v1/servers?x=1":                                   "/api/v1/servers",
+		"/federated/other.example/api/v1/servers?x=1":           "/api/v1/servers",
+		"/federated/other.example":                              "/",
+		"/federation/v1/act?path=%2Fapi%2Fv1%2Fservers%3Fx%3D1": "/api/v1/servers",
+		"/federation/v1/act":                                    "",
+		"/federation/v1/events?path=%2Fapi%2Fv1%2Fservers":      "/federation/v1/events",
+	} {
+		assert.Equal(t, want, ServedPath(httptest.NewRequestWithContext(t.Context(), http.MethodPost, target, nil)), target)
 	}
 }

@@ -8,12 +8,13 @@ import (
 	"crypto/rand"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aazam476/nexus-chat/apps/server/internal/platform/publicnet"
 )
 
 func pushService(t *testing.T, status int, seen *http.Header) *httptest.Server {
@@ -87,10 +88,5 @@ func TestThePublicClientRefusesPrivateAddresses(t *testing.T) {
 
 	err := sender.Send(context.Background(), webPushMessage{subscription: browserSubscription(t, server.URL)})
 
-	require.ErrorIs(t, err, errPrivateAddress, "the test server listens on loopback")
-	require.Error(t, refusePrivate("tcp", "not an address", nil))
-	for _, address := range []string{"127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "::1", "fc00::1", "::ffff:10.0.0.1"} {
-		assert.False(t, publicAddress(netip.MustParseAddr(address)), address)
-	}
-	assert.True(t, publicAddress(netip.MustParseAddr("93.184.215.14")))
+	require.ErrorIs(t, err, publicnet.ErrNotPublic, "the test server listens on loopback")
 }

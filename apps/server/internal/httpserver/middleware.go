@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 )
 
@@ -86,7 +85,7 @@ func securityHeaders(next http.Handler) http.Handler {
 		headers.Set("Referrer-Policy", "no-referrer")
 		headers.Set("X-Frame-Options", "DENY")
 		headers.Set("Content-Security-Policy", noPage)
-		if strings.HasPrefix(request.URL.Path, "/api/") {
+		if apiRequest(request) {
 			headers.Set("Cross-Origin-Resource-Policy", "cross-origin")
 		} else {
 			headers.Set("Cross-Origin-Resource-Policy", "same-origin")

@@ -27,6 +27,11 @@ func TestCrossOriginRequestsGetNoCredentials(t *testing.T) {
 	assert.Contains(t, preflight.Header().Get("Access-Control-Allow-Headers"), "Authorization")
 	assert.Empty(t, preflight.Header().Get("Access-Control-Allow-Credentials"), "cookies are never allowed")
 
+	relayed := request(http.MethodOptions, "/federated/other.example/api/v1/servers",
+		map[string]string{"Origin": "app://nexus-chat", "Access-Control-Request-Method": "GET"})
+	assert.Equal(t, http.StatusNoContent, relayed.Code, "the desktop app uses servers on other instances too")
+	assert.Equal(t, "app://nexus-chat", relayed.Header().Get("Access-Control-Allow-Origin"))
+
 	call := request(http.MethodGet, "/api/v1/instance", map[string]string{"Origin": "app://nexus-chat"})
 	assert.Equal(t, http.StatusTeapot, call.Code)
 	assert.Equal(t, "app://nexus-chat", call.Header().Get("Access-Control-Allow-Origin"))
@@ -34,8 +39,10 @@ func TestCrossOriginRequestsGetNoCredentials(t *testing.T) {
 
 	sameOrigin := request(http.MethodGet, "/api/v1/instance", nil)
 	assert.Empty(t, sameOrigin.Header().Get("Access-Control-Allow-Origin"))
-	page := request(http.MethodGet, "/login", map[string]string{"Origin": "https://evil.example"})
-	assert.Empty(t, page.Header().Get("Access-Control-Allow-Origin"), "only the API is shared")
+	for _, path := range []string{"/login", "/federated/other.example/livekit/rtc/validate", "/federation/v1/act?path=/api/v1/servers"} {
+		other := request(http.MethodGet, path, map[string]string{"Origin": "https://evil.example"})
+		assert.Empty(t, other.Header().Get("Access-Control-Allow-Origin"), "only the API is shared, not %s", path)
+	}
 	plainOptions := request(http.MethodOptions, "/api/v1/instance", map[string]string{"Origin": "app://nexus-chat"})
 	assert.Equal(t, http.StatusTeapot, plainOptions.Code, "not a preflight")
 }
@@ -101,6 +108,8 @@ func TestOnlyTheAPIMayBeEmbeddedByOtherOrigins(t *testing.T) {
 	}
 
 	assert.Equal(t, "cross-origin", policy("/api/v1/users/0195/avatar"), "the desktop app shows avatars")
+	assert.Equal(t, "cross-origin", policy("/federated/other.example/api/v1/users/0195/avatar"))
+	assert.Equal(t, "same-origin", policy("/federated/other.example/livekit/rtc/validate"))
 	assert.Equal(t, "same-origin", policy("/_expo/static/js/web/entry.js"))
 	assert.Equal(t, "same-origin", policy("/login"))
 }

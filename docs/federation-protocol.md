@@ -61,7 +61,14 @@ recommended.
 - Cached for its `Cache-Control` lifetime, at most 24 h. Keys are re-fetched
   immediately if an unknown `keyid` arrives.
 - Fetched only over HTTPS with a valid public certificate. No HTTP
-  fallback.
+  fallback, and no redirects: `api_base` is the only way to point elsewhere.
+
+Requests to other instances go only to public addresses, checked after the
+name is resolved, and never follow a redirect. Any domain can say where its
+API is, and what it answers goes back to the user who asked, so it could
+otherwise have an instance read its own network for it. An instance whose
+peers are on a private network says so with
+`FEDERATION_ALLOW_PRIVATE_ADDRESSES`.
 
 ## 4. Server-to-server authentication
 
@@ -69,14 +76,16 @@ recommended.
 `github.com/yaronf/httpsign` (Apache-2.0) ([ADR 0005](adr/0005-federation.md)).
 
 Every federation request signs:
-`("@method" "@target-uri" "content-digest" "content-type" "nexus-origin" "nexus-request-id")`
-with parameters `created`, `expires` (max 5 min), `keyid`, `nonce`.
+`("@method" "@authority" "@path" "@query" "content-digest" "nexus-origin" "nexus-actor" "nexus-request-id")`
+with parameters `created` (at most 5 minutes from the verifier's clock),
+`keyid` and `nonce`.
 
-- `Content-Digest` (RFC 9530) uses `sha-256`.
+- `Content-Digest` (RFC 9530) uses `sha-256`. The signature is checked
+  before any of the body is read. A body is at most 16 MiB, except a file
+  sent with `act` (§5), which is checked against its digest as it arrives.
 - `Nexus-Origin: example.com` names the sending instance; the verifier
   looks up its keys via discovery.
-- Responses are signed too, so a hosting instance cannot be impersonated by
-  something on the path (beyond TLS).
+- Responses are not signed: TLS vouches for them (ADR 0019).
 - Replay protection: `nonce` + `created` are remembered for 10 minutes.
 - Key rotation: a new key appears in discovery at least 24 h before it is
   used; old keys stay published until `not_after`.
@@ -103,6 +112,15 @@ group DM hosted there (listing them, reading, sending, read state,
 leaving), are open there; account, session, key upload, admin operations
 and starting or adding to a DM answer `403 not_federated`. Outgoing requests obey the admin's federation policy
 too, so a blocked instance is never contacted.
+
+Files pass through as they are, encrypted, in both directions. One a device
+sends waits on the home instance's disk until all of it is there, because
+the signature covers its digest, and goes on from there. It may be no larger
+than the home instance's own attachment limit allows, and the hosting
+instance then applies its own. The hosting instance keeps nothing of a file
+whose digest turns out wrong. An answer may take as long as it keeps
+arriving; when it breaks off, so does the device's connection, so a file cut
+short never looks whole.
 
 Devices find the instances their user has servers or DMs on at
 `GET /api/v1/users/me/instances` on the home instance, which lists the

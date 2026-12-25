@@ -2,6 +2,7 @@ package httpsignature
 
 import (
 	"crypto/ed25519"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"net/http"
@@ -71,7 +72,7 @@ func TestTamperingIsRefused(t *testing.T) {
 
 	changedDigest := sign(`{"pushes":[1]}`)
 	changedDigest.Body = io.NopCloser(strings.NewReader(`{"pushes":[2]}`))
-	require.NoError(t, setDigest(changedDigest))
+	setDigest(changedDigest, sha256.Sum256([]byte(`{"pushes":[2]}`)))
 	_, err = Verify(changedDigest, knows("home.example", home.public))
 	require.ErrorIs(t, err, ErrInvalid, "the signature covers the digest")
 
@@ -119,13 +120,14 @@ func formatInt(value int64) string {
 func TestBodiesHaveALimit(t *testing.T) {
 	home := newKeys(t)
 	req := request(t, strings.Repeat("x", MaximumBody+1))
-	require.ErrorIs(t, Sign(req, home.private, "home.example"), ErrInvalid)
+	require.ErrorIs(t, Sign(req, home.private, "home.example"), ErrTooLarge)
 	require.NoError(t, Sign(request(t, strings.Repeat("x", MaximumBody)), home.private, "home.example"), "exactly the limit")
 
 	ok := request(t, "{}")
 	require.NoError(t, Sign(ok, home.private, "home.example"))
 	ok.Body = io.NopCloser(strings.NewReader(strings.Repeat("x", MaximumBody+1)))
 	_, err := Verify(ok, knows("home.example", home.public))
+	require.ErrorIs(t, err, ErrTooLarge)
 	require.ErrorIs(t, err, ErrInvalid)
 
 	broken := request(t, "{}")

@@ -34,6 +34,8 @@ export interface HomeParts {
   token: () => string | undefined;
   messenger: Messenger;
   createApi: (client: Client) => MessagingApi;
+  /** The home instance's attachment limit, in plaintext bytes, once it is known. */
+  attachmentMaxBytes?: number | undefined;
   /** The fetch to use; the platform's by default (tests pass a fake). */
   fetch?: typeof fetch;
 }
@@ -67,5 +69,12 @@ export async function openInstance(home: HomeParts, domain: string): Promise<Rem
   const api = remoteMessagingApi(home.messenger.context.api, home.createApi(client), domain);
   const messenger = home.messenger.sibling(api, domain, fromBase64(info.data.signingKey));
   messenger.learn([user.data]);
-  return { domain, client, info: info.data, user: user.data, messenger };
+  return { domain, client, info: throughHome(info.data, home), user: user.data, messenger };
+}
+
+/** `info` with the limits of what reaches that instance: files pass through the home instance, under its own limit too. */
+function throughHome(info: InstanceInfo, home: Pick<HomeParts, "attachmentMaxBytes">): InstanceInfo {
+  const { attachmentMaxBytes } = info.limits;
+  const largest = Math.min(attachmentMaxBytes, home.attachmentMaxBytes ?? attachmentMaxBytes);
+  return { ...info, limits: { ...info.limits, attachmentMaxBytes: largest } };
 }

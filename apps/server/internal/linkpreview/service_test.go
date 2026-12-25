@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/aazam476/nexus-chat/apps/server/internal/platform/publicnet"
 )
 
 // fixedSwitch reports the proxy on or off, or fails.
@@ -133,21 +135,5 @@ func TestTheProxyIsGuarded(t *testing.T) {
 	public := NewService(Options{Switch: fixedSwitch{on: true}, Limiter: limiter{true}})
 	_, err = public.Preview(t.Context(), "ada", server.URL)
 	require.ErrorIs(t, err, ErrUnavailable)
-	require.ErrorContains(t, err, errForbiddenAddress.Error())
-}
-
-func TestOnlyPublicAddressesAreReached(t *testing.T) {
-	for address, public := range map[string]bool{
-		"93.184.216.34": true, "2606:2800:220:1::1": true,
-		"127.0.0.1": false, "10.1.2.3": false, "172.16.0.1": false, "192.168.1.1": false, "169.254.169.254": false,
-		"100.64.0.1": false, "0.0.0.0": false, "::1": false, "fc00::1": false, "fe80::1": false, "224.0.0.1": false,
-		"::ffff:127.0.0.1": false,
-	} {
-		assert.Equal(t, public, publicAddress(netip.MustParseAddr(address)), address)
-	}
-	control := guardedDialer(publicAddress).Control
-	require.ErrorIs(t, control("tcp", "127.0.0.1:80", nil), errForbiddenAddress)
-	require.ErrorIs(t, control("tcp", "not-an-ip:80", nil), errForbiddenAddress)
-	require.Error(t, control("tcp", "missing-port", nil))
-	require.NoError(t, control("tcp", "93.184.216.34:443", nil))
+	require.ErrorIs(t, err, publicnet.ErrNotPublic)
 }

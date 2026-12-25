@@ -131,6 +131,7 @@ func TestWhatAnotherInstanceAnswersNeverBecomesAPageHere(t *testing.T) {
 		assert.Equal(t, http.Header{
 			"Content-Type": {"text/plain; charset=utf-8"}, "X-Content-Type-Options": {"nosniff"},
 			"Content-Security-Policy": {"default-src 'none'; sandbox"}, "Content-Disposition": {"attachment"}, "Cache-Control": {"no-store"},
+			"Access-Control-Allow-Origin": {"*"},
 		}, response.Header(), "its text passes, none of its headers do")
 		assert.Len(t, response.Body.String(), maximumValidation)
 	}

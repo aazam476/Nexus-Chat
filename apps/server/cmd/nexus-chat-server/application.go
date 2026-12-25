@@ -127,7 +127,7 @@ func newApplication(ctx context.Context, configuration config.Config, logger *sl
 	handler := httpserver.NewHandler(features, httpserver.Options{
 		Logger: logger, TrustedProxies: configuration.TrustedProxies, Authenticator: app.sessions, Gateway: app.gateway,
 		WebClient: webClient(configuration.WebDirectory), LiveKit: liveKitProxy(configuration),
-		Federation: app.federationAPI, FederatedProxy: app.federatedProxy(),
+		Federation: app.federationAPI, FederatedProxy: app.federatedProxy(configuration),
 	})
 	app.server = httpserver.NewServer("", handler, logger)
 	app.secureServer = httpserver.NewServer("", handler, logger)

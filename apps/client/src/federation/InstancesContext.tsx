@@ -15,7 +15,7 @@ import { useConnection } from "../connection/ConnectionContext";
 import type { MessagingApi } from "../messaging/engine/api";
 import type { Messenger } from "../messaging/messenger";
 import { useGatewayEvents } from "../realtime/GatewayContext";
-import { openInstance, type RemoteInstance } from "./remoteInstance";
+import { openInstance, type HomeParts, type RemoteInstance } from "./remoteInstance";
 
 /** The instances and what can be done with them. */
 export interface Instances {
@@ -106,47 +106,67 @@ function useLatest<T>(value: T): { current: T } {
   return ref;
 }
 
+/** What opening an instance needs from the home connection, as it is when the instance is opened. */
+function useHomeParts(
+  home: Messenger | undefined,
+  { createApi, fetch }: Pick<InstancesProviderProps, "createApi" | "fetch">,
+): () => HomeParts | undefined {
+  const { address, sessionToken, instance } = useConnection();
+  const tokenRef = useLatest(sessionToken);
+  const limitRef = useLatest(instance?.info.limits.attachmentMaxBytes);
+  return useCallback(
+    () =>
+      home === undefined || address === undefined
+        ? undefined
+        : {
+            address,
+            token: () => tokenRef.current,
+            messenger: home,
+            createApi,
+            attachmentMaxBytes: limitRef.current,
+            ...(fetch === undefined ? {} : { fetch }),
+          },
+    [home, address, createApi, fetch, tokenRef, limitRef],
+  );
+}
+
 /**
  * Opening instances, each once, and keeping the ready ones as state; a
  * fresh registry for each home messenger (another user, or a restart).
  */
 function useRegistry(
   home: Messenger | undefined,
-  { createApi, fetch }: Pick<InstancesProviderProps, "createApi" | "fetch">,
+  props: Pick<InstancesProviderProps, "createApi" | "fetch">,
 ): {
   instances: RemoteInstance[];
   open: (domain: string) => Promise<RemoteInstance | undefined>;
 } {
-  const { address, sessionToken } = useConnection();
+  const homeParts = useHomeParts(home, props);
   const registry = useMemo<Registry>(() => ({ home, opened: new Map() }), [home]);
   const [state, setState] = useState<Opened>({ home, list: [] });
   const instances = useMemo(() => (state.home === home ? state.list : []), [state, home]);
-  const tokenRef = useLatest(sessionToken);
   const open = useCallback(
     (domain: string): Promise<RemoteInstance | undefined> => {
       const { opened } = registry;
       const known = opened.get(domain);
-      if (known !== undefined || home === undefined || address === undefined) {
+      const parts = homeParts();
+      if (known !== undefined || parts === undefined) {
         return known ?? Promise.resolve(undefined);
       }
-      const token = (): string | undefined => tokenRef.current;
-      const opening = openInstance(
-        { address, token, messenger: home, createApi, ...(fetch === undefined ? {} : { fetch }) },
-        domain,
-      )
+      const opening = openInstance(parts, domain)
         .catch(() => undefined)
         .then((instance) => {
           if (instance === undefined) {
             opened.delete(domain); // try again next time
           } else {
-            setState((current) => withInstance(current, home, instance));
+            setState((current) => withInstance(current, parts.messenger, instance));
           }
           return instance;
         });
       opened.set(domain, opening);
       return opening;
     },
-    [registry, home, address, createApi, fetch, tokenRef],
+    [registry, homeParts],
   );
   return { instances, open };
 }

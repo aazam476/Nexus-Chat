@@ -107,13 +107,15 @@ func (directory *Directory) Refresh(ctx context.Context, domain string) (Peer, e
 }
 
 func (directory *Directory) fetch(ctx context.Context, domain string) (Peer, error) {
+	ctx, cancel := context.WithTimeout(ctx, exchangeTimeout)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, directory.discoveryURL(domain), nil)
 	if err != nil {
 		return Peer{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
-	response, err := directory.client.Do(request)
+	response, err := exchange(directory.client, request)
 	if err != nil {
-		return Peer{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
+		return Peer{}, err
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
