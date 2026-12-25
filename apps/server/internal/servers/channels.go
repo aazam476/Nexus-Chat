@@ -36,6 +36,28 @@ func (service *Service) channelIn(ctx context.Context, serverID uuid.UUID, chann
 	return channel, err
 }
 
+// managingChannel loads the member's access and one of the server's
+// channels, and requires MANAGE_CHANNELS in that channel, where its
+// overrides count. For someone who cannot see it there is no such channel.
+func (service *Service) managingChannel(ctx context.Context, scope Scope, channelID uuid.UUID) (access, store.ServerChannel, error) {
+	a, err := service.load(ctx, scope)
+	if err != nil {
+		return access{}, store.ServerChannel{}, err
+	}
+	channel, err := service.channelIn(ctx, scope.ServerID, channelID)
+	if err != nil {
+		return access{}, store.ServerChannel{}, err
+	}
+	mine := a.inChannel(channelID)
+	switch {
+	case !mine.Has(permissions.ViewChannel):
+		return access{}, store.ServerChannel{}, ErrNoChannel
+	case !mine.Has(permissions.ManageChannels):
+		return access{}, store.ServerChannel{}, ErrForbidden
+	}
+	return a, channel, nil
+}
+
 // NewChannel describes a channel to create; ParentID is its category.
 type NewChannel struct {
 	Kind     string
@@ -47,10 +69,11 @@ type NewChannel struct {
 // CreateChannel adds a category, text or voice channel at the end of its
 // category (MANAGE_CHANNELS).
 func (service *Service) CreateChannel(ctx context.Context, scope Scope, spec NewChannel) (uuid.UUID, error) {
-	if _, err := service.managing(ctx, scope); err != nil {
+	a, err := service.managing(ctx, scope)
+	if err != nil {
 		return uuid.Nil, err
 	}
-	name, err := service.checkNewChannel(ctx, scope, spec)
+	name, err := service.checkNewChannel(ctx, a, spec)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -69,21 +92,31 @@ func (service *Service) CreateChannel(ctx context.Context, scope Scope, spec New
 	return params.ID, service.logged(ctx, scope, created, service.notify(ctx, scope.ServerID))
 }
 
-// checkNewChannel validates a channel to create and returns its clean name.
-func (service *Service) checkNewChannel(ctx context.Context, scope Scope, spec NewChannel) (string, error) {
+// checkNewChannel validates a channel that a's member creates and returns its clean name.
+func (service *Service) checkNewChannel(ctx context.Context, a access, spec NewChannel) (string, error) {
 	name, err := cleanName(spec.Name)
 	known := spec.Kind == KindCategory || spec.Kind == KindText || spec.Kind == KindVoice
 	if err != nil || !known || utf8.RuneCountInString(spec.Topic) > maximumTopic {
 		return "", ErrInvalid
 	}
-	if spec.ParentID == nil {
-		return name, nil
-	}
-	parent, err := service.channelIn(ctx, scope.ServerID, *spec.ParentID)
-	if err != nil || parent.Kind != KindCategory || spec.Kind == KindCategory {
-		return "", ErrInvalid
+	if spec.ParentID != nil {
+		return name, service.checkCategory(ctx, a, spec)
 	}
 	return name, nil
+}
+
+// checkCategory checks that spec's channel can go in the category it names,
+// which a's member must be able to see.
+func (service *Service) checkCategory(ctx context.Context, a access, spec NewChannel) error {
+	parent, err := service.channelIn(ctx, a.server.ID, *spec.ParentID)
+	if err != nil && !errors.Is(err, ErrNoChannel) {
+		return err
+	}
+	fits := parent.Kind == KindCategory && spec.Kind != KindCategory
+	if err != nil || !fits || !a.inChannel(parent.ID).Has(permissions.ViewChannel) {
+		return ErrInvalid
+	}
+	return nil
 }
 
 // ChannelText is a channel's name and topic.
@@ -95,10 +128,7 @@ type ChannelText struct {
 // UpdateChannel renames a channel and sets its topic (MANAGE_CHANNELS).
 func (service *Service) UpdateChannel(ctx context.Context, scope Scope, channelID uuid.UUID, text ChannelText) error {
 	name, topic := text.Name, text.Topic
-	if _, err := service.managing(ctx, scope); err != nil {
-		return err
-	}
-	if _, err := service.channelIn(ctx, scope.ServerID, channelID); err != nil {
+	if _, _, err := service.managingChannel(ctx, scope, channelID); err != nil {
 		return err
 	}
 	name, err := cleanName(name)
@@ -114,10 +144,7 @@ func (service *Service) UpdateChannel(ctx context.Context, scope Scope, channelI
 
 // DeleteChannel removes a channel; a category's channels stay, uncategorized (MANAGE_CHANNELS).
 func (service *Service) DeleteChannel(ctx context.Context, scope Scope, channelID uuid.UUID) error {
-	if _, err := service.managing(ctx, scope); err != nil {
-		return err
-	}
-	channel, err := service.channelIn(ctx, scope.ServerID, channelID)
+	_, channel, err := service.managingChannel(ctx, scope, channelID)
 	if err != nil {
 		return err
 	}
@@ -200,21 +227,21 @@ func validParent(kinds map[uuid.UUID]string, kind string, parent *uuid.UUID) boo
 }
 
 // SetOverride sets a channel's allow and deny for a role or member
-// (MANAGE_CHANNELS). Nobody can allow or deny what they cannot do
-// themselves, unless they are an administrator.
+// (MANAGE_CHANNELS in the channel). Nobody can allow or deny what they
+// cannot do there themselves, unless they are an administrator.
 func (service *Service) SetOverride(ctx context.Context, scope Scope, channelID uuid.UUID, override Override) error {
-	a, err := service.managing(ctx, scope)
+	a, _, err := service.managingChannel(ctx, scope, channelID)
 	if err != nil {
-		return err
-	}
-	if _, err := service.channelIn(ctx, scope.ServerID, channelID); err != nil {
 		return err
 	}
 	if err := service.validTarget(ctx, a, override.TargetKind, override.TargetID); err != nil {
 		return err
 	}
-	if override.Allow&override.Deny != 0 || !a.mayGrant(override.Allow|override.Deny) {
+	if override.Allow&override.Deny != 0 || !mayGrant(a.inChannel(channelID), override.Allow|override.Deny) {
 		return ErrForbidden
+	}
+	if !a.keepsChannel(channelID, override) {
+		return ErrLosesChannel
 	}
 	if err := service.store.UpsertOverride(ctx, store.UpsertOverrideParams{
 		ChannelID: channelID, TargetKind: override.TargetKind, TargetID: override.TargetID,
@@ -228,13 +255,19 @@ func (service *Service) SetOverride(ctx context.Context, scope Scope, channelID 
 	return service.logged(ctx, scope, set, service.notify(ctx, scope.ServerID))
 }
 
-// ClearOverride removes a channel's override for a role or member (MANAGE_CHANNELS).
+// ClearOverride removes a channel's override for a role or member. That
+// gives back what it denied and takes away what it allowed, so it needs
+// what [Service.SetOverride] does.
 func (service *Service) ClearOverride(ctx context.Context, scope Scope, channelID uuid.UUID, target Target) error {
-	if _, err := service.managing(ctx, scope); err != nil {
+	a, _, err := service.managingChannel(ctx, scope, channelID)
+	if err != nil {
 		return err
 	}
-	if _, err := service.channelIn(ctx, scope.ServerID, channelID); err != nil {
-		return err
+	if !mayGrant(a.inChannel(channelID), a.overridden(channelID, target)) {
+		return ErrForbidden
+	}
+	if !a.keepsChannel(channelID, Override{TargetKind: target.Kind, TargetID: target.ID}) {
+		return ErrLosesChannel
 	}
 	if err := service.store.DeleteOverride(ctx, store.DeleteOverrideParams{ChannelID: channelID, TargetKind: target.Kind, TargetID: target.ID}); err != nil {
 		return err

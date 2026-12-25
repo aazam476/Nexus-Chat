@@ -135,11 +135,45 @@ func (a access) require(want permissions.Permission) error {
 	return nil
 }
 
-// mayGrant reports whether the member may hand out every permission in p:
-// only those they have themselves, unless they are an administrator.
-func (a access) mayGrant(p permissions.Permission) bool {
-	have := a.inServer()
+// mayGrant reports whether someone who has these permissions may hand out
+// every permission in p: only those they have themselves, unless they are
+// an administrator.
+func mayGrant(have, p permissions.Permission) bool {
 	return have.Has(permissions.Administrator) || have.Has(p)
+}
+
+// overridden is everything the channel's override for target allows or denies.
+func (a access) overridden(channelID uuid.UUID, target Target) permissions.Permission {
+	for _, o := range a.overrides {
+		if o.ChannelID == channelID && o.TargetKind == target.Kind && o.TargetID == target.ID {
+			return permissions.Permission(o.AllowBits | o.DenyBits) //nolint:gosec // stored non-negative
+		}
+	}
+	return 0
+}
+
+// keepsChannel reports whether the member can still see and manage the
+// channel with its override for changed.Target replaced: nobody takes a
+// channel away from themselves, since they could not give it back.
+func (a access) keepsChannel(channelID uuid.UUID, changed Override) bool {
+	after := a
+	after.overrides = []store.ServerChannelOverride{{
+		ChannelID: channelID, TargetKind: changed.TargetKind, TargetID: changed.TargetID,
+		AllowBits: int64(changed.Allow), DenyBits: int64(changed.Deny), //nolint:gosec // permissions use 27 bits
+	}}
+	for _, o := range a.overrides {
+		if o.ChannelID != channelID || o.TargetKind != changed.TargetKind || o.TargetID != changed.TargetID {
+			after.overrides = append(after.overrides, o)
+		}
+	}
+	return after.inChannel(channelID).Has(permissions.ViewChannel | permissions.ManageChannels)
+}
+
+// over reports whether the member may moderate target or change their
+// roles: target is not the owner, and their highest role is below the
+// member's own.
+func (a access) over(target access) bool {
+	return !target.owner() && permissions.Outranks(a.top(), target.top(), a.owner())
 }
 
 // role finds one of the server's roles.

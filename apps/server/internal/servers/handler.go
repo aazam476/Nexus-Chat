@@ -70,6 +70,7 @@ func refusals() []refusalCode {
 		{ErrInvalid, http.StatusUnprocessableEntity, "invalid"},
 		{ErrBadOrder, http.StatusUnprocessableEntity, "bad_order"},
 		{ErrBadPermission, http.StatusUnprocessableEntity, "unknown_permission"},
+		{ErrLosesChannel, http.StatusUnprocessableEntity, "loses_channel"},
 		{ErrOwnerLeaving, http.StatusUnprocessableEntity, "owner_cannot_leave"},
 		{ErrNotBanned, http.StatusNotFound, "not_banned"},
 		{ErrBadSanction, http.StatusUnprocessableEntity, "invalid_sanction"},

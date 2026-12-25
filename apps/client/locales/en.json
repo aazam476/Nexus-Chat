@@ -525,6 +525,7 @@
       "role_not_found": "This role is gone.",
       "member_not_found": "This person is no longer in the server.",
       "bad_order": "The list changed meanwhile. Try again.",
+      "loses_channel": "That would hide this channel from you, or stop you managing it. First allow that for yourself or one of your roles.",
       "owner_cannot_leave": "You own this server, so you cannot leave it. Delete it instead.",
       "unsupported_image": "That file isn't an image this can use.",
       "image_too_large": "That image is too large.",

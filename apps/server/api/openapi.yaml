@@ -5119,8 +5119,8 @@ paths:
       operationId: setChannelOverride
       summary: Allow or deny permissions in a channel for a role or member (MANAGE_CHANNELS)
       description: |
-        You may only allow or deny permissions you have yourself, and a
-        permission cannot be both allowed and denied.
+        You may only allow or deny permissions you have in the channel
+        yourself, and a permission cannot be both allowed and denied.
       tags: [servers]
       security:
         - bearerAuth: []
@@ -5150,7 +5150,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), or the owner leaving (`owner_cannot_leave`).
+          description: A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), the owner leaving (`owner_cannot_leave`), or an override after which you could no longer see or manage the channel yourself (`loses_channel`).
           content:
             application/json:
               schema:
@@ -5181,7 +5181,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), or the owner leaving (`owner_cannot_leave`).
+          description: A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), the owner leaving (`owner_cannot_leave`), or an override after which you could no longer see or manage the channel yourself (`loses_channel`).
           content:
             application/json:
               schema:

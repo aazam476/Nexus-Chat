@@ -86,7 +86,7 @@ func (service *Service) over(ctx context.Context, scope Scope, want permissions.
 	if err != nil {
 		return false, err
 	}
-	if target.owner() || !permissions.Outranks(a.top(), target.top(), a.owner()) {
+	if !a.over(target) {
 		return true, ErrForbidden
 	}
 	return true, nil

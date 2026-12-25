@@ -83,6 +83,7 @@ const known = new Set([
   "role_not_found",
   "member_not_found",
   "bad_order",
+  "loses_channel",
   "owner_cannot_leave",
   "unsupported_image",
   "image_too_large",

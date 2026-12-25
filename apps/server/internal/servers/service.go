@@ -30,6 +30,7 @@ var (
 	ErrOwnerLeaving  = errors.New("the owner cannot leave the server; delete it instead")
 	ErrBadOrder      = errors.New("the order must list every channel or role exactly once")
 	ErrBadPermission = errors.New("unknown permission name")
+	ErrLosesChannel  = errors.New("that would take the channel away from you; first allow it to yourself or one of your roles")
 )
 
 // Scope is who is acting, and in which server.

@@ -86,9 +86,12 @@ func TestOverridesHideChannelsAndCannotEscalate(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, f.service.SetMemberRole(t.Context(), owner, RoleChange{UserID: grace, RoleID: mods, Give: true}))
 
-	// Hidden from @everyone, shown to Mods.
-	require.NoError(t, f.service.SetOverride(t.Context(), mod, general.ID, Override{TargetKind: TargetRole, TargetID: everyone, Deny: permissions.ViewChannel}))
+	// Shown to Mods, then hidden from @everyone: the other way round, Grace would hide it from herself.
+	hide := Override{TargetKind: TargetRole, TargetID: everyone, Deny: permissions.ViewChannel}
+	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, general.ID, hide), ErrLosesChannel)
 	require.NoError(t, f.service.SetOverride(t.Context(), mod, general.ID, Override{TargetKind: TargetRole, TargetID: mods, Allow: permissions.ViewChannel}))
+	require.NoError(t, f.service.SetOverride(t.Context(), mod, general.ID, hide))
+	require.ErrorIs(t, f.service.ClearOverride(t.Context(), mod, general.ID, Target{Kind: TargetRole, ID: mods}), ErrLosesChannel)
 	samSees, err := f.service.Details(t.Context(), plain)
 	require.NoError(t, err)
 	for _, channel := range samSees.Channels {
@@ -104,7 +107,7 @@ func TestOverridesHideChannelsAndCannotEscalate(t *testing.T) {
 	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, general.ID, Override{TargetKind: TargetMember, TargetID: uuid.New()}), ErrNoMember)
 	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, general.ID, Override{TargetKind: TargetRole, TargetID: uuid.New()}), ErrNoRole)
 	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, general.ID, Override{TargetKind: "team", TargetID: sam}), ErrInvalid)
-	require.ErrorIs(t, f.service.SetOverride(t.Context(), plain, general.ID, Override{TargetKind: TargetMember, TargetID: sam}), ErrForbidden)
+	require.ErrorIs(t, f.service.SetOverride(t.Context(), plain, general.ID, Override{TargetKind: TargetMember, TargetID: sam}), ErrNoChannel, "hidden from Sam")
 	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, uuid.New(), Override{TargetKind: TargetMember, TargetID: sam}), ErrNoChannel)
 
 	// Sam gets in by a member override, then out again when it is cleared.
@@ -112,11 +115,67 @@ func TestOverridesHideChannelsAndCannotEscalate(t *testing.T) {
 	samSees, err = f.service.Details(t.Context(), plain)
 	require.NoError(t, err)
 	assert.True(t, channelNamed(t, samSees, "general").Permissions.Has(permissions.ViewChannel|permissions.SendMessages))
-	require.NoError(t, f.service.ClearOverride(t.Context(), mod, general.ID, Target{Kind: TargetMember, ID: sam}))
 	require.ErrorIs(t, f.service.ClearOverride(t.Context(), plain, general.ID, Target{Kind: TargetMember, ID: sam}), ErrForbidden)
+	require.NoError(t, f.service.ClearOverride(t.Context(), mod, general.ID, Target{Kind: TargetMember, ID: sam}))
 	require.ErrorIs(t, f.service.ClearOverride(t.Context(), mod, uuid.New(), Target{Kind: TargetMember, ID: sam}), ErrNoChannel)
 
 	// Someone a channel is hidden from cannot list every channel, so cannot reorder.
 	require.NoError(t, f.service.SetOverride(t.Context(), owner, general.ID, Override{TargetKind: TargetMember, TargetID: grace, Deny: permissions.ViewChannel}))
 	require.ErrorIs(t, f.service.OrderChannels(t.Context(), mod, nil), ErrForbidden)
+}
+
+func TestAHiddenChannelDoesNotExistForThoseItIsHiddenFrom(t *testing.T) {
+	f := newFixture(t)
+	ada, grace := f.user(t, "ada"), f.user(t, "grace")
+	details := f.server(t, ada, grace)
+	owner, mod := Scope{details.Server.ID, ada}, Scope{details.Server.ID, grace}
+	mods, err := f.service.CreateRole(t.Context(), owner, RoleSpec{Name: "Mods", Permissions: permissions.ManageChannels})
+	require.NoError(t, err)
+	require.NoError(t, f.service.SetMemberRole(t.Context(), owner, RoleChange{UserID: grace, RoleID: mods, Give: true}))
+	secrets, err := f.service.CreateChannel(t.Context(), owner, NewChannel{Kind: KindCategory, Name: "Secrets"})
+	require.NoError(t, err)
+	secret, err := f.service.CreateChannel(t.Context(), owner, NewChannel{Kind: KindText, Name: "owners-only", ParentID: &secrets})
+	require.NoError(t, err)
+	everyone := details.Roles[0].ID
+	for _, channel := range []uuid.UUID{secrets, secret} {
+		require.NoError(t, f.service.SetOverride(t.Context(), owner, channel, Override{TargetKind: TargetRole, TargetID: everyone, Deny: permissions.ViewChannel}))
+	}
+
+	show := Override{TargetKind: TargetMember, TargetID: grace, Allow: permissions.ViewChannel}
+	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, secret, show), ErrNoChannel)
+	require.ErrorIs(t, f.service.ClearOverride(t.Context(), mod, secret, Target{Kind: TargetRole, ID: everyone}), ErrNoChannel)
+	require.ErrorIs(t, f.service.UpdateChannel(t.Context(), mod, secret, ChannelText{Name: "found"}), ErrNoChannel)
+	require.ErrorIs(t, f.service.DeleteChannel(t.Context(), mod, secret), ErrNoChannel)
+	_, err = f.service.CreateChannel(t.Context(), mod, NewChannel{Kind: KindText, Name: "next to it", ParentID: &secrets})
+	require.ErrorIs(t, err, ErrInvalid)
+	seen, err := f.service.Details(t.Context(), mod)
+	require.NoError(t, err)
+	for _, channel := range seen.Channels {
+		assert.NotContains(t, []string{"Secrets", "owners-only"}, channel.Name)
+	}
+}
+
+func TestOverridesHandOutOnlyWhatOneHasInThatChannel(t *testing.T) {
+	f := newFixture(t)
+	ada, grace, sam := f.user(t, "ada"), f.user(t, "grace"), f.user(t, "sam")
+	details := f.server(t, ada, grace, sam)
+	owner, mod := Scope{details.Server.ID, ada}, Scope{details.Server.ID, grace}
+	general := channelNamed(t, details, "general")
+	// Grace manages this one channel, where she may not write.
+	require.NoError(t, f.service.SetOverride(t.Context(), owner, general.ID,
+		Override{TargetKind: TargetMember, TargetID: grace, Allow: permissions.ManageChannels, Deny: permissions.SendMessages}))
+	require.NoError(t, f.service.SetOverride(t.Context(), owner, general.ID,
+		Override{TargetKind: TargetMember, TargetID: sam, Deny: permissions.SendMessages}))
+
+	require.NoError(t, f.service.UpdateChannel(t.Context(), mod, general.ID, ChannelText{Name: "news"}))
+	_, err := f.service.CreateChannel(t.Context(), mod, NewChannel{Kind: KindText, Name: "x"})
+	require.ErrorIs(t, err, ErrForbidden, "only that channel is hers")
+	forSam := Target{Kind: TargetMember, ID: sam}
+	require.ErrorIs(t, f.service.SetOverride(t.Context(), mod, general.ID,
+		Override{TargetKind: TargetMember, TargetID: sam, Allow: permissions.SendMessages}), ErrForbidden)
+	require.ErrorIs(t, f.service.ClearOverride(t.Context(), mod, general.ID, forSam), ErrForbidden, "that gives writing back")
+	require.NoError(t, f.service.SetOverride(t.Context(), mod, general.ID,
+		Override{TargetKind: TargetMember, TargetID: ada, Deny: permissions.AddReactions}))
+	require.NoError(t, f.service.ClearOverride(t.Context(), mod, general.ID, Target{Kind: TargetMember, ID: ada}))
+	require.ErrorIs(t, f.service.DeleteChannel(t.Context(), Scope{details.Server.ID, sam}, general.ID), ErrForbidden)
 }

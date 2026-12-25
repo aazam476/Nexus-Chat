@@ -2,6 +2,7 @@ package servers
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,7 +59,7 @@ func (service *Service) CreateRole(ctx context.Context, scope Scope, spec RoleSp
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if !a.mayGrant(spec.Permissions) {
+	if !mayGrant(a.inServer(), spec.Permissions) {
 		return uuid.Nil, ErrForbidden
 	}
 	id := uuid.Must(uuid.NewV7())
@@ -96,7 +97,7 @@ func (service *Service) UpdateRole(ctx context.Context, scope Scope, roleID uuid
 		return err
 	}
 	changed := permissions.Permission(role.Permissions) ^ spec.Permissions //nolint:gosec // stored non-negative
-	if !a.mayGrant(changed) {
+	if !mayGrant(a.inServer(), changed) {
 		return ErrForbidden
 	}
 	if role.Everyone {
@@ -184,25 +185,42 @@ type RoleChange struct {
 	Give   bool
 }
 
-// SetMemberRole gives or takes a role below the member's highest (MANAGE_ROLES).
-func (service *Service) SetMemberRole(ctx context.Context, scope Scope, change RoleChange) error {
-	targetID, roleID, give := change.UserID, change.RoleID, change.Give
+// changing loads what a role change needs and checks that scope's member
+// may make it: with MANAGE_ROLES, a role below their highest, on themselves
+// or someone below them. It returns the role.
+func (service *Service) changing(ctx context.Context, scope Scope, change RoleChange) (store.ServerRole, error) {
 	a, err := service.managingRoles(ctx, scope)
 	if err != nil {
-		return err
+		return store.ServerRole{}, err
 	}
-	role, err := a.below(roleID)
+	role, err := a.below(change.RoleID)
+	if err != nil {
+		return store.ServerRole{}, err
+	}
+	target, err := service.load(ctx, Scope{ServerID: scope.ServerID, UserID: change.UserID})
+	if errors.Is(err, ErrNotFound) {
+		return store.ServerRole{}, ErrNoMember
+	}
+	if err != nil {
+		return store.ServerRole{}, err
+	}
+	if role.Everyone || (change.UserID != scope.UserID && !a.over(target)) {
+		return store.ServerRole{}, ErrForbidden
+	}
+	return role, nil
+}
+
+// SetMemberRole gives or takes a role below the member's highest, on
+// themselves or someone below them (MANAGE_ROLES).
+func (service *Service) SetMemberRole(ctx context.Context, scope Scope, change RoleChange) error {
+	role, err := service.changing(ctx, scope, change)
 	if err != nil {
 		return err
 	}
-	if role.Everyone {
-		return ErrForbidden
-	}
-	if err := service.validTarget(ctx, a, TargetMember, targetID); err != nil {
-		return err
-	}
-	params := store.AddMemberRoleParams{ServerID: scope.ServerID, UserID: targetID, RoleID: roleID}
-	if give {
+	action := ActionMemberRoleTake
+	params := store.AddMemberRoleParams{ServerID: scope.ServerID, UserID: change.UserID, RoleID: change.RoleID}
+	if change.Give {
+		action = ActionMemberRoleGive
 		err = service.store.AddMemberRole(ctx, params)
 	} else {
 		err = service.store.RemoveMemberRole(ctx, store.RemoveMemberRoleParams(params))
@@ -210,11 +228,7 @@ func (service *Service) SetMemberRole(ctx context.Context, scope Scope, change R
 	if err != nil {
 		return err
 	}
-	action := ActionMemberRoleTake
-	if give {
-		action = ActionMemberRoleGive
-	}
-	changed := event(action, TargetKindMember, targetID, map[string]any{"roleId": roleID, "role": role.Name})
+	changed := event(action, TargetKindMember, change.UserID, map[string]any{"roleId": change.RoleID, "role": role.Name})
 	return service.logged(ctx, scope, changed, service.notify(ctx, scope.ServerID))
 }
 

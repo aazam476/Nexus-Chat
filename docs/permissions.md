@@ -129,13 +129,18 @@ server sends it, and ignores what the sender was not allowed to do. The
 result is the same for everyone who follows the rules, and a modified app
 cannot make other members' apps show what it was not allowed to send.
 
-Managing follows three more rules, all enforced by the server:
+Managing follows four more rules, all enforced by the server:
 
 - Nobody allows or denies, in a role or a channel override, a permission
   they do not have themselves, unless they are an administrator or the
-  owner.
+  owner. For an override, what they have in that channel counts, and
+  removing one counts as changing everything it allowed and denied.
+- Editing, deleting and overriding a channel needs `MANAGE_CHANNELS` in
+  that channel. A channel someone cannot see does not exist for them. Nobody
+  can take a channel away from themselves, because they could not undo it.
 - Roles, and members' roles, can only be changed below the actor's own
-  highest role. `@everyone` is never given or taken, and its name is fixed.
+  highest role, on themselves or on members below them. `@everyone` is never
+  given or taken, and its name is fixed.
 - Rearranging channels lists every channel, so it needs `VIEW_CHANNEL` on
   every one of them as well as `MANAGE_CHANNELS`.
 

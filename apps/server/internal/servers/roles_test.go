@@ -69,6 +69,40 @@ func TestRolesFollowTheHierarchy(t *testing.T) {
 	require.ErrorIs(t, f.service.UpdateRole(t.Context(), owner, managers, RoleSpec{Name: ""}), ErrInvalid)
 }
 
+func TestRolesOfSeniorMembersAreOutOfReach(t *testing.T) {
+	f := newFixture(t)
+	ada, grace, sam, joan := f.user(t, "ada"), f.user(t, "grace"), f.user(t, "sam"), f.user(t, "joan")
+	details := f.server(t, ada, grace, sam, joan)
+	owner, manager := Scope{details.Server.ID, ada}, Scope{details.Server.ID, grace}
+	role := func(name string, p permissions.Permission) uuid.UUID {
+		id, err := f.service.CreateRole(t.Context(), owner, RoleSpec{Name: name, Permissions: p})
+		require.NoError(t, err)
+		return id
+	}
+	// From the top: Admins, Managers, Helpers.
+	admins, managers, helpers := role("Admins", permissions.Administrator), role("Managers", permissions.ManageRoles), role("Helpers", 0)
+	give := func(user, role uuid.UUID) {
+		require.NoError(t, f.service.SetMemberRole(t.Context(), owner, RoleChange{UserID: user, RoleID: role, Give: true}))
+	}
+	give(grace, managers)
+	give(sam, admins)
+	for _, user := range []uuid.UUID{ada, grace, sam, joan} {
+		give(user, helpers)
+	}
+
+	for name, senior := range map[string]uuid.UUID{"an administrator above": sam, "the owner": ada} {
+		for _, giving := range []bool{false, true} {
+			change := RoleChange{UserID: senior, RoleID: helpers, Give: giving}
+			require.ErrorIs(t, f.service.SetMemberRole(t.Context(), manager, change), ErrForbidden, name)
+		}
+	}
+	require.NoError(t, f.service.SetMemberRole(t.Context(), manager, RoleChange{UserID: joan, RoleID: helpers, Give: false}))
+	require.NoError(t, f.service.SetMemberRole(t.Context(), manager, RoleChange{UserID: grace, RoleID: helpers, Give: false}), "her own")
+	give(joan, managers)
+	require.ErrorIs(t, f.service.SetMemberRole(t.Context(), manager, RoleChange{UserID: joan, RoleID: helpers, Give: true}), ErrForbidden, "an equal")
+	require.NoError(t, f.service.SetMemberRole(t.Context(), owner, RoleChange{UserID: ada, RoleID: helpers, Give: false}))
+}
+
 func TestTimedOutMembersOnlyRead(t *testing.T) {
 	f := newFixture(t)
 	ada, sam := f.user(t, "ada"), f.user(t, "sam")
