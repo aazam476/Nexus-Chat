@@ -126,7 +126,8 @@
     "writePhrase": "Write down your recovery phrase",
     "restoreNeeded": "Your account's encryption keys are on another device. Restore them here to read and send messages.",
     "restore": "Restore your messages",
-    "servers": "Servers"
+    "servers": "Servers",
+    "account": "Your data and account"
   },
   "oidc": {
     "finishing": "Finishing sign-in…"
@@ -689,7 +690,28 @@
     "import": "Import from Slack, Mattermost or Matrix",
     "voiceEmpty": "No one is in the call.",
     "voiceInCall_one": "{{count}} person in the call",
-    "voiceInCall_other": "{{count}} people in the call"
+    "voiceInCall_other": "{{count}} people in the call",
+    "transfer": {
+      "title": "Transfer ownership",
+      "explain": "Give the server to another member. They can then change everything and delete it; you stay a member with your roles. Members on other instances, and accounts being deleted, cannot own it.",
+      "nobody": "There is nobody else in the server to give it to yet.",
+      "chosen": "Chosen",
+      "password": "Your password",
+      "passwordHint": "If your account has no password, leave this empty: log out and log in again first.",
+      "start": "Give the server to {{name}}",
+      "confirm": "Give {{server}} to {{name}}? Only they can give it back.",
+      "confirmYes": "Give it away",
+      "confirmNo": "Keep it",
+      "done": "{{name}} owns the server now.",
+      "errors": {
+        "invalid_credentials": "That password is not right.",
+        "no_password": "Your account has no password. Log out and log in again, then try within 10 minutes.",
+        "reauthentication_required": "Enter your password. If your account has none, log out and log in again first.",
+        "cannot_own": "That member cannot own the server: they are on another instance or deleting their account.",
+        "member_not_found": "That member has left the server.",
+        "failed": "That did not work. Check your connection and try again."
+      }
+    }
   },
   "permissions": {
     "ADMINISTRATOR": "Administrator: every permission, in every channel",
@@ -845,6 +867,7 @@
       "actions": {
         "server_update": "{{actor}} changed the server's settings",
         "server_icon": "{{actor}} changed the server's icon",
+        "server_transfer": "{{actor}} gave the server to {{target}}",
         "channel_create": "{{actor}} created the channel {{target}}",
         "channel_update": "{{actor}} changed the channel {{target}}",
         "channel_delete": "{{actor}} deleted the channel {{target}}",
@@ -1110,5 +1133,42 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "quit": "Quit Nexus Chat"
+  },
+  "account": {
+    "title": "Your data and account",
+    "back": "Back",
+    "export": {
+      "title": "Export my data",
+      "explain": "Makes a ZIP file on this device with your profile, settings, friends, servers and every message this device can read. Your instance never sees it.",
+      "noMessages": "Messages are not set up on this device yet, so the export will have your account but no messages.",
+      "start": "Export my data",
+      "starting": "Getting your account…",
+      "progress": "Reading conversation {{done}} of {{total}}…",
+      "saved": "Your export is ready.",
+      "failed": "The export could not be made. Check your connection and try again."
+    },
+    "delete": {
+      "title": "Delete my account",
+      "explain": "Your account keeps working for 30 days, and you can keep it until then. After that it is deleted with your profile, friends and memberships, and other instances are told to delete their copies. Messages you sent stay in their conversations, with no name on them.",
+      "password": "Your password",
+      "passwordHint": "If your account has no password, leave this empty: log out and log in again first, then delete it within 10 minutes.",
+      "start": "Delete my account",
+      "confirm": "Delete your account in 30 days? You can change your mind until then.",
+      "confirmYes": "Delete in 30 days",
+      "confirmNo": "Keep my account",
+      "scheduledTitle": "Warning: your account will be deleted",
+      "scheduled": "Your account will be deleted on {{date}}. Until then it works as usual.",
+      "keep": "Keep my account",
+      "errors": {
+        "invalid_credentials": "That password is not right.",
+        "no_password": "Your account has no password. Log out and log in again, then delete it within 10 minutes.",
+        "reauthentication_required": "Enter your password. If your account has none, log out and log in again first.",
+        "owns_servers": "Give these servers to another member, or delete them, first: {{servers}}.",
+        "last_admin": "You are the only admin of this instance. Make someone else an admin first.",
+        "rate_limited": "Too many attempts. Wait a minute and try again.",
+        "login_delayed": "Too many attempts. Wait a minute and try again.",
+        "failed": "That did not work. Check your connection and try again."
+      }
+    }
   }
 }

@@ -119,6 +119,19 @@ function serverSettings(testID: string, ready: (dataset: Dataset) => string): Sc
   };
 }
 
+/**
+ * Opens the server's members, waiting for the last one's row: their name
+ * alone is not enough, since the settings screen underneath lists them too.
+ */
+function serverMembers(): Screen["open"] {
+  return async (page, dataset) => {
+    await openServer(page, dataset);
+    await shown(page, "server-settings").click();
+    await shown(page, "manage-members").click();
+    await expect(shown(page, `member-${dataset.messaging.contacts.at(-1)?.id ?? ""}`)).toBeVisible();
+  };
+}
+
 const serverScreens = (
   [
     { name: "servers", open: openServers },
@@ -147,6 +160,7 @@ const serverScreens = (
         await openServer(page, dataset);
         await shown(page, "server-settings").click();
         await expect(shown(page, "manage-members")).toBeVisible();
+        await expect(page.getByText("Transfer ownership").filter({ visible: true })).toBeVisible();
       },
     },
     {
@@ -160,15 +174,12 @@ const serverScreens = (
     },
     {
       name: "server-members",
-      open: serverSettings("manage-members", (data) => data.messaging.contacts.at(-1)?.displayName ?? ""),
+      open: serverMembers(),
     },
     {
       name: "server-member",
       open: async (page, dataset) => {
-        await serverSettings("manage-members", (data) => data.messaging.contacts.at(-1)?.displayName ?? "")(
-          page,
-          dataset,
-        );
+        await serverMembers()(page, dataset);
         await page
           .getByTestId(/^member-0195/)
           .filter({ visible: true })
@@ -186,7 +197,8 @@ const serverScreens = (
     },
     {
       name: "server-bans",
-      open: serverSettings("manage-bans", (data) => data.messaging.contacts.at(-1)?.displayName ?? ""),
+      // Each ban's button: the names alone also show on the settings screen underneath.
+      open: serverSettings("manage-bans", () => "Lift the ban"),
     },
     { name: "server-audit-log", open: serverSettings("manage-audit-log", (data) => data.user.displayName) },
   ] satisfies Screen[]
@@ -271,6 +283,15 @@ const screens: Screen[] = [
       await expect(page.getByText(/^\d+ messages?$/).filter({ visible: true })).toBeVisible({
         timeout: 15_000,
       });
+    },
+  },
+  {
+    name: "account",
+    open: async (page) => {
+      await logIn(page);
+      await page.getByTestId("go-account").click();
+      await expect(page.getByTestId("deletion-scheduled")).toBeVisible();
+      await expect(page.getByTestId("export-start")).toBeVisible();
     },
   },
   {

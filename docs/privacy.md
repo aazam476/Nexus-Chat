@@ -58,7 +58,7 @@ them.
 
 ## Taking a copy of your data
 
-Settings → Account → Export my data builds the export on the device, so
+"Your data and account" → Export my data builds the export on the device, so
 the instance never sees the decrypted messages:
 [the data export](#the-data-export).
 

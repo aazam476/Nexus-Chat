@@ -8,6 +8,7 @@ import { isolate } from "../../../i18n/bidi";
 const known = new Set([
   "server.update",
   "server.icon",
+  "server.transfer",
   "channel.create",
   "channel.update",
   "channel.delete",

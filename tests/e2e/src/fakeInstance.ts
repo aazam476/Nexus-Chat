@@ -47,6 +47,11 @@ function adminAnswers(dataset: Dataset): Record<string, [number, unknown]> {
     // coturn down, so the Admin panel shows its warning.
     "GET /api/v1/admin/voice": [200, { mode: "auto", p2pCap: 6, turnHealthy: false }],
     "GET /api/v1/notifications/preferences": [200, { dnd: false, showPreview: true }],
+    // A deletion already asked for, so the account screen shows its warning and date.
+    "GET /api/v1/users/me/deletion": [
+      200,
+      { requestedAt: "2026-11-08T12:00:00Z", deleteAfter: "2026-12-08T12:00:00Z" },
+    ],
     // Muted until a day after the checks' fixed time.
     "GET /api/v1/notifications/scopes": [
       200,

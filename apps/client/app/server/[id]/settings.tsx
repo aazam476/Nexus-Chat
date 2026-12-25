@@ -1,4 +1,4 @@
-import type { ServerDetails } from "@nexus-chat/api-client";
+import type { ServerDetails, ServerMember } from "@nexus-chat/api-client";
 import { Heading, Link, Screen, Stack, Text } from "@nexus-chat/ui";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
@@ -9,6 +9,7 @@ import { HttpsWarning } from "../../../src/components/HttpsWarning";
 import { useConnection } from "../../../src/connection/ConnectionContext";
 import { isolate } from "../../../src/i18n/bidi";
 import { ServerOverview } from "../../../src/screens/servers/ServerOverview";
+import { TransferOwnership } from "../../../src/screens/servers/admin/TransferOwnership";
 import { useServerRunner, type ServerRunner } from "../../../src/screens/servers/useServerRunner";
 import { removeServer } from "../../../src/servers/manageActions";
 import { useServer } from "../../../src/servers/useServers";
@@ -102,6 +103,26 @@ function DeleteServer({ details, runner }: { details: ServerDetails; runner: Ser
   );
 }
 
+/** What only the owner sees: giving the server away, and deleting it. */
+function OwnerSections(props: {
+  details: ServerDetails;
+  members: readonly ServerMember[];
+  runner: ServerRunner;
+  ownerId: string;
+}): ReactNode {
+  const { details, members, runner, ownerId } = props;
+  return (
+    <Stack gap="lg">
+      <TransferOwnership
+        serverId={details.server.id}
+        serverName={details.server.name}
+        members={members.filter((member) => member.user.id !== ownerId)}
+      />
+      <DeleteServer details={details} runner={runner} />
+    </Stack>
+  );
+}
+
 /** A server's settings: its overview, where to manage the rest, and deleting it. */
 export default function ServerSettings(): ReactNode {
   const { t } = useTranslation();
@@ -132,8 +153,8 @@ export default function ServerSettings(): ReactNode {
           {runner.error}
         </Text>
       )}
-      {details !== undefined && details.server.ownerId === user?.id ? (
-        <DeleteServer details={details} runner={runner} />
+      {server != null && server.details.server.ownerId === user?.id ? (
+        <OwnerSections details={server.details} members={server.members} runner={runner} ownerId={user.id} />
       ) : null}
     </Screen>
   );

@@ -675,6 +675,15 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   stores, listing screenshots and the Mac App Store sandbox check on a
   Mac are not done.
 
+- Your data (M12): from "Your data and account" the app builds a ZIP of
+  the account and every message the device can read, on the device
+  ([privacy.md](privacy.md)), and schedules or cancels the account's
+  deletion after a 30-day grace period. Deletion is refused while the
+  account owns servers or is the instance's only admin; the owner gives a
+  server away from its settings. Both need the password, or a fresh
+  login for accounts without one. When the purge runs, other instances
+  that knew the account are told to delete their copies.
+
 ## Known issues
 
 - Phone calls are built but have not run on a phone: there is no device or

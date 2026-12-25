@@ -7,7 +7,7 @@ import { HttpsWarning } from "../src/components/HttpsWarning";
 import { useConnection } from "../src/connection/ConnectionContext";
 import { hostOf } from "../src/instance/address";
 import { useGatewayStatus } from "../src/realtime/GatewayContext";
-import { AdminLink } from "../src/screens/home/AdminLink";
+import { AccountLink, AdminLink } from "../src/screens/home/AdminLink";
 import { MessagingLinks } from "../src/screens/home/MessagingLinks";
 import { MediaQualityPicker } from "../src/screens/home/MediaQualityPicker";
 import { NotificationSettings } from "../src/screens/home/NotificationSettings";
@@ -43,6 +43,7 @@ export default function Home(): ReactNode {
       <CustomStatusEditor />
       <MediaQualityPicker />
       <NotificationSettings />
+      <AccountLink />
       <AdminLink admin={user.isInstanceAdmin} />
       <Button
         label={t("home.logout")}

@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import ServerSettings from "../../app/server/[id]/settings";
 import { pickSquareImage } from "../platform/pickImage";
 import { fakeServer, type FakeServer } from "../testing/fakeServer";
-import { renderAs } from "../testing/messengers";
+import { grace as graceUser, renderAs } from "../testing/messengers";
 import { answerServer, bookClub, messengersInServer, serverId } from "../testing/servers";
 
 jest.setTimeout(60_000);
@@ -95,5 +95,39 @@ describe("server settings", () => {
     expect(screen.queryByTestId("manage-channels")).toBeNull();
     expect(screen.getByTestId("manage-members")).toBeOnTheScreen();
     expect(screen.queryByTestId("server-delete")).toBeNull();
+  });
+
+  it("gives the server to another member after the password and asking once more", async () => {
+    const server = await open();
+    const owner = `PUT ${base}/owner`;
+    server.answer("POST /api/v1/auth/reauthenticate", { status: 403, body: { code: "invalid_credentials" } });
+    const grace = await screen.findByTestId(`transfer-member-${graceUser.id}`);
+    expect(screen.queryByTestId("transfer-start")).toBeNull();
+    await fireEvent.press(grace);
+    expect(screen.getByText("Chosen")).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId("transfer-password"), "wrong");
+    await fireEvent.press(screen.getByTestId("transfer-start"));
+    await fireEvent.press(screen.getByTestId("transfer-start-confirm"));
+    expect(await screen.findByText("That password is not right.")).toBeOnTheScreen();
+
+    server.answer("POST /api/v1/auth/reauthenticate", { status: 204 });
+    server.answer(owner, { status: 422, body: { code: "cannot_own" } });
+    await fireEvent.changeText(screen.getByTestId("transfer-password"), "right");
+    await fireEvent.press(screen.getByTestId("transfer-start-confirm"));
+    expect(await screen.findByText(/cannot own the server/)).toBeOnTheScreen();
+
+    server.answer(owner, { status: 500, body: { code: "something_new" } });
+    await fireEvent.press(screen.getByTestId("transfer-start-confirm"));
+    expect(await screen.findByText(/Check your connection/)).toBeOnTheScreen();
+
+    server.answer(owner, { status: 204 });
+    await fireEvent.press(screen.getByTestId("transfer-start-confirm"));
+    expect(await screen.findByText(/owns the server now/)).toBeOnTheScreen();
+    expect(
+      server.requests.filter((request) => request.method === "PUT" && request.path.endsWith("/owner")).at(-1)
+        ?.body,
+    ).toEqual({
+      userId: graceUser.id,
+    });
   });
 });
