@@ -45,6 +45,25 @@ describe("a call", () => {
     expect(transport?.signals).toEqual([{ from: "grace", data: { sources: {} } }]);
   });
 
+  it("keeps the signals that arrive before its transport is ready", async () => {
+    const { world, controller } = started();
+    world.session = sessionWith([participant("ada", 1), participant("grace", 2)]);
+
+    // Grace offers as soon as the server lists us, before our join returns.
+    const joining = controller.join(place);
+    controller.event(
+      event("voice_signal", { room, from: "grace", data: { description: { type: "offer" } } }),
+    );
+    await joining;
+    controller.event(event("voice_signal", { room, from: "grace", data: { candidate: null } }));
+    await settle();
+
+    expect(world.transports[0]?.signals).toEqual([
+      { from: "grace", data: { description: { type: "offer" } } },
+      { from: "grace", data: { candidate: null } },
+    ]);
+  });
+
   it("moves to LiveKit before closing the mesh", async () => {
     const { world, controller } = started();
     await controller.join(place);

@@ -11,6 +11,7 @@ import type { VoiceParticipant, VoiceRoom, VoiceSelfState, VoiceSession } from "
 import type { GatewayEvent } from "../realtime/gatewayClient";
 import { VoiceError } from "./api";
 import { problemOf, startingState, type CallDependencies, type CallState } from "./callState";
+import { HeldSignals, type RelayedSignal } from "./heldSignals";
 import { LocalTracks, type DeviceChoice } from "./localTracks";
 import type { MediaTransport, RemoteTrack, TransportEvents } from "./media";
 import { groupOf, roomName, type CallPlace } from "./room";
@@ -24,6 +25,7 @@ export class CallController {
   private readonly latest = new WeakMap<MediaTransport, RemoteTrack[]>();
   private readonly local: LocalTracks;
   private choice: DeviceChoice = {};
+  private readonly signals = new HeldSignals();
 
   constructor(
     private readonly dependencies: CallDependencies,
@@ -39,6 +41,7 @@ export class CallController {
   /** Joins the call in `place`, leaving any other call on this device. */
   async join(place: CallPlace): Promise<void> {
     this.disconnect();
+    this.signals.hold();
     const room = roomName(place);
     this.state = startingState(place, room);
     this.emit();
@@ -111,7 +114,7 @@ export class CallController {
     const handlers: Record<string, (() => Promise<void>) | undefined> = {
       voice_state: () => this.roomChanged(data as VoiceRoom),
       voice_transport: async () => this.attach(await this.dependencies.api.rejoin()),
-      voice_signal: () => this.relay(data as { from: string; data: unknown }),
+      voice_signal: () => this.relay(data as RelayedSignal),
     };
     const handler = handlers[event.type];
     if (handler !== undefined) {
@@ -122,6 +125,7 @@ export class CallController {
   /** Connects the session's transport and swaps it in for the old one, which closes last. */
   private async attach(session: VoiceSession): Promise<void> {
     const state = this.required();
+    this.signals.hold();
     const next = this.build(session);
     await next.connect();
     const key = await this.dependencies.keys.callKey(groupOf(state.place), state.room);
@@ -134,6 +138,7 @@ export class CallController {
     await next.publish(this.local.current);
     const previous = this.transport;
     this.transport = next;
+    this.signals.release(next);
     this.epoch = key.epoch;
     previous?.close();
     this.update({
@@ -196,8 +201,8 @@ export class CallController {
     await this.sendMedia();
   }
 
-  private async relay(signal: { from: string; data: unknown }): Promise<void> {
-    this.transport?.signal(signal.from, signal.data);
+  private async relay(signal: RelayedSignal): Promise<void> {
+    this.signals.deliver(signal, this.transport);
     return Promise.resolve();
   }
 
@@ -266,6 +271,7 @@ export class CallController {
   private disconnect(): void {
     this.stopKeys?.();
     this.stopKeys = undefined;
+    this.signals.drop();
     this.transport?.close();
     this.transport = undefined;
     this.epoch = undefined;

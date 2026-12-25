@@ -61,6 +61,13 @@ if [ "$mode" != "plain" ]; then
   sed -i 's|^TRUSTED_PROXIES=.*|TRUSTED_PROXIES=172.16.0.0/12|; s|^DOMAIN=.*|DOMAIN=nexus.test|' .env
   base_url="https://nexus.test"
   curl_options=(--resolve nexus.test:443:127.0.0.1)
+  # The browser maps nexus.test itself, but WebRTC looks up the TURN server
+  # through the system resolver, so calls need the name in /etc/hosts too.
+  hosts_line="127.0.0.1 nexus.test # release-gate"
+  as_root=(); [ "$(id -u)" -eq 0 ] || as_root=(sudo)
+  grep -qxF "$hosts_line" /etc/hosts || echo "$hosts_line" | "${as_root[@]}" tee -a /etc/hosts >/dev/null
+  # /etc/hosts can be a bind mount, so rewrite it in place instead of replacing it.
+  trap 'grep -vxF "$hosts_line" /etc/hosts > "$work/hosts" || true; "${as_root[@]}" cp "$work/hosts" /etc/hosts' EXIT
 fi
 
 step "docker compose up -d"
