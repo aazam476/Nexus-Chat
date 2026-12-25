@@ -11,7 +11,7 @@ import { microsoftListing } from "./microsoft.ts";
 import { privacyPolicy } from "./policy.ts";
 
 /** The first release's date, for Flathub's release list. */
-export const releasedOn = "2026-12-24";
+export const releasedOn = "2026-12-25";
 
 /** Every generated file for the listing and the desktop app's version. */
 export function allFiles(listing: Listing, version: string): Files {

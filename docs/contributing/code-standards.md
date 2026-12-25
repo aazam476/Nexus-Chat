@@ -92,5 +92,7 @@ may never hide a failure.
 UI code follows the accessibility requirements (WCAG 2.1 AA: contrast,
 keyboard access, screen-reader labels, reduced motion, 200% font scaling)
 and keeps motion values in named constants in `packages/ui/motion.ts`.
+What is checked automatically, and the manual checklist run before each
+release, are in [accessibility.md](../accessibility.md).
 Every screen is tested with the worst-case fixtures (very long names, empty
 states, right-to-left text, huge counts) in light and dark themes.

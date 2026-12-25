@@ -72,8 +72,9 @@ cd apps/server
 ADMIN_EMAIL=admin@example.com DATABASE_URL="postgres://user:password@localhost:5432/nexuschat?sslmode=disable" DATA_DIR=./data go run ./cmd/nexus-chat-server
 ```
 
-Then check it: `curl http://localhost:8080/readyz`. A Docker Compose file
-that runs everything arrives in milestone M1.
+Then check it: `curl http://localhost:8080/readyz`. To run the whole
+stack (server, PostgreSQL, LiveKit and coturn) instead, see
+[self-hosting](../self-hosting.md).
 
 ## 5. After changing the API
 
@@ -85,6 +86,21 @@ editing it, regenerate both sides and commit the result:
 ```
 
 CI fails if generated code is out of date.
+
+## 6. Read the Go documentation
+
+The Go packages' documentation, rendered by pkgsite from this checkout:
+
+```bash
+go install golang.org/x/pkgsite/cmd/pkgsite@v0.8.0
+```
+
+```bash
+scripts/docs-site.sh
+```
+
+Then open http://localhost:8080. CI runs `scripts/docs-site.sh check`,
+which fails when any package's page does not render.
 
 ## Where to go next
 

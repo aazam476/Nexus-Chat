@@ -431,10 +431,10 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   (`packages/crypto/src/mls/vectors.ts`); the Maestro flow `4-vectors`
   waits for all of them to pass.
 
-## Next
+### M5 to M12: Servers, search, moderation, push, calls, federation, desktop and account lifecycle
 
-**M5: Servers, channels, permissions** (in progress; see
-[roadmap.md](roadmap.md)).
+Every milestone of [roadmap.md](roadmap.md) is built. The parts that are
+not finished are under [Known issues](#known-issues).
 
 - Permission resolution (`apps/server/internal/permissions`), the one
   module that decides what a member may do: the 27 permissions of spec
@@ -684,6 +684,23 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   login for accounts without one. When the purge runs, other instances
   that knew the account are told to delete their copies.
 
+- Release gates (M12): ZAP runs in CI's release gate over localhost and
+  Trivy in the release workflow, which also runs both release-gate runs
+  before publishing anything. The Go packages' documentation is a pkgsite
+  site (`scripts/docs-site.sh`), and CI checks that every package's page
+  renders. The manual accessibility checklist is in
+  [accessibility.md](accessibility.md).
+
+## Next
+
+- **Beta 0.1.0-beta.1**: the desktop app's version is `0.1.0-beta.1` and
+  the release notes are in [releases/0.1.0-beta.1.md](releases/0.1.0-beta.1.md).
+  Pushing the tag `v0.1.0-beta.1` publishes the signed images as
+  `0.1.0-beta.1` and `beta`.
+- Before or during the beta: a person runs the
+  [accessibility checklist](accessibility.md), and the phone apps run on
+  real devices.
+
 ## Known issues
 
 - Phone calls are built but have not run on a phone: there is no device or
@@ -717,6 +734,17 @@ recommended options; M2 uses Argon2id, which is the spec's baseline.
   but not messaging or servers yet: setting up encryption asks for
   randomly chosen words of the recovery phrase, which a flow cannot read
   off the screen. The browser release gate covers those steps meanwhile.
+
+- When an account is purged, its devices are removed from the instance but
+  not from the MLS groups of its conversations and channels: members' apps
+  see the deleted devices until the group's next membership change, and
+  are not sent a membership update. Attachments the account uploaded stay,
+  with no uploader. (The account can no longer log in or receive
+  anything.)
+
+- The macOS build uses `0.1.0-beta.1` as its short version, which the Mac
+  App Store does not accept; submitting there needs `mas.bundleShortVersion`
+  set to a plain version such as `0.1.0`.
 
 - Video compression (ADR 0014) is not built yet: it needs the platforms'
   own encoders (AVFoundation, Media3 Transformer, WebCodecs). Until then,

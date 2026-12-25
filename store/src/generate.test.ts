@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -8,7 +8,11 @@ import { realListing, root } from "./fixture.ts";
 import { allFiles, staleFiles } from "./generate.ts";
 
 void test("the committed files match listing.json", async () => {
-  const files = allFiles(realListing(), "0.1.0");
+  // The version the generator reads: the desktop app's own.
+  const desktop = JSON.parse(await readFile(path.join(root, "../apps/desktop/package.json"), "utf8")) as {
+    version: string;
+  };
+  const files = allFiles(realListing(), desktop.version);
   assert.deepEqual(await staleFiles(root, files), []);
 });
 

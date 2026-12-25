@@ -1,6 +1,6 @@
 {
   "name": "@nexus-chat/desktop",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "private": true,
   "description": "The Nexus Chat desktop app for Windows, macOS and Linux: the web build in an Electron window.",
   "license": "Apache-2.0",

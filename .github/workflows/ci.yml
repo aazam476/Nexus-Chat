@@ -21,6 +21,7 @@ env:
   GO_LICENSES_VERSION: v2.0.1
   GOVULNCHECK_VERSION: v1.9.0
   GREMLINS_VERSION: v0.6.0
+  PKGSITE_VERSION: v0.8.0
   MAESTRO_VERSION: 2.12.1
   # SHA-256 of maestro.zip from the official cli-2.12.1 release.
   MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7
@@ -415,6 +416,22 @@ jobs:
         with:
           name: federation-test-results
           path: tests/e2e/test-results
+
+  docs-site:
+    name: Go documentation site
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: |
+            apps/server/go.sum
+            apps/push-relay/go.sum
+            libs/httpsignature/go.sum
+      - run: go install golang.org/x/pkgsite/cmd/pkgsite@${PKGSITE_VERSION}
+      # Every package's page renders from this checkout (scripts/docs-site.sh).
+      - run: scripts/docs-site.sh check
 
   secrets:
     name: Secret scanning
