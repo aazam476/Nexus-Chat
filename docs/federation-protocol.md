@@ -127,11 +127,15 @@ the device joins with `liveKitOnly`. LiveKit's signalling goes through the
 home instance too, at `/federated/{domain}/livekit/rtc...`: the web app may
 only connect to its own instance (its Content-Security-Policy), and
 browsers cannot send a session token with a WebSocket. That relay takes
-`GET` only (WebSocket upgrades included), needs no session (the LiveKit
-token in the query is what authenticates, at the other instance), reaches
-only instances the federation policy allows, refuses escaped paths and
-dot segments, and forwards no credentials of the home instance. Media goes
-straight to the other instance's LiveKit.
+`GET` only, needs no session (the LiveKit token in the query is what
+authenticates, at the other instance), reaches only instances the
+federation policy allows, refuses escaped paths and dot segments, and
+forwards no credentials of the home instance. Since it can be opened as a
+link, nothing the other instance answers may act as a page of the home
+instance: the relay passes on a WebSocket and only the headers that open
+it, and for LiveKit's `validate` address the status and at most 4 KiB of
+plain text. Anything else is an error. Media goes straight to the other
+instance's LiveKit.
 
 ## 6. Endpoints (v1)
 

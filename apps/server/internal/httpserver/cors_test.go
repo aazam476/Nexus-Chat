@@ -67,6 +67,31 @@ func TestLiveKitIsReachedNextToTheWebClient(t *testing.T) {
 	assert.Equal(t, "app", get("/login"))
 }
 
+func TestNothingButTheWebClientCanRunAsAPage(t *testing.T) {
+	const pages = "default-src 'self'"
+	web := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Security-Policy", pages)
+	})
+	markup := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "text/html")
+		_, _ = writer.Write([]byte("<script>1</script>"))
+	})
+	handler := NewHandler(Features{}, Options{
+		Logger: slog.New(slog.DiscardHandler), WebClient: web, LiveKit: markup, FederatedProxy: markup,
+		Federation: func(http.Handler) http.Handler { return markup },
+	})
+	policy := func(path string) []string {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		return recorder.Header().Values("Content-Security-Policy")
+	}
+
+	assert.Equal(t, []string{pages}, policy("/login"), "the web client's own policy, and no second one")
+	for _, path := range []string{"/api/v1/users/me", "/livekit/rtc", "/federated/other.example/x", "/federation/v1/x", "/healthz"} {
+		assert.Equal(t, []string{"default-src 'none'; frame-ancestors 'none'; sandbox"}, policy(path), path)
+	}
+}
+
 func TestOnlyTheAPIMayBeEmbeddedByOtherOrigins(t *testing.T) {
 	handler := securityHeaders(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	policy := func(path string) string {

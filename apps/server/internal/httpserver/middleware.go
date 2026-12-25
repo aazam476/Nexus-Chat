@@ -67,8 +67,13 @@ func handlePanic(writer http.ResponseWriter, request *http.Request, recovered an
 	http.Error(writer, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 }
 
-// securityHeaders sets headers that are correct for every response. Page
-// headers such as Content-Security-Policy come from the web client.
+// noPage is the Content-Security-Policy of every response but the web
+// client's, which sets its own: opened as a page, an API answer or an
+// uploaded picture can neither run nor load anything.
+const noPage = "default-src 'none'; frame-ancestors 'none'; sandbox"
+
+// securityHeaders sets headers that are correct for every response. The
+// web client replaces the Content-Security-Policy for its pages.
 //
 // Cross-Origin-Resource-Policy matches allowCrossOrigin: the API, avatars
 // included, is meant for apps on other origins (the desktop app shows
@@ -80,6 +85,7 @@ func securityHeaders(next http.Handler) http.Handler {
 		headers.Set("X-Content-Type-Options", "nosniff")
 		headers.Set("Referrer-Policy", "no-referrer")
 		headers.Set("X-Frame-Options", "DENY")
+		headers.Set("Content-Security-Policy", noPage)
 		if strings.HasPrefix(request.URL.Path, "/api/") {
 			headers.Set("Cross-Origin-Resource-Policy", "cross-origin")
 		} else {

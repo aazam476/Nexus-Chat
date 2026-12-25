@@ -186,6 +186,7 @@ func relay(writer http.ResponseWriter, response *http.Response) {
 			writer.Header().Set(header, value)
 		}
 	}
+	writer.Header().Set("Content-Security-Policy", foreignContentPolicy)
 	writer.WriteHeader(response.StatusCode)
 	// The status line is sent; a broken copy cannot be reported.
 	_, _ = io.Copy(writer, response.Body)
