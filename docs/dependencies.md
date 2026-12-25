@@ -181,20 +181,24 @@ both tools support it.
 Declared in `pnpm-workspace.yaml`. Each one is removed once the parent package
 ships the fix.
 
-| Override                                                  | Reason                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `js-yaml` 4.x → 4.3.2                                     | Three high-severity CPU-exhaustion advisories, reached through `@hey-api/openapi-ts` |
-| `eslint-plugin-tsdoc` → `@typescript-eslint/utils` 8.72.1 | The plugin pins a version that predates TypeScript 6 support                         |
-| `cross-spawn` 7.x → 7.1.2                                 | Critical command-injection advisory (Windows), reached through Expo's CLI            |
-| `ws` 7.x → 7.5.16, 8.x → 8.23.4                           | High-severity memory-exhaustion advisory, reached through Expo's CLI and Metro       |
-| `parse5` 7.x → 8.1.1                                      | High-severity advisory, reached through jsdom for Jest; 8 is the first fixed major   |
-| `tar` < 8.0.2 → 8.2.0                                     | High-severity extraction advisories, reached through the license checker's pacote    |
+| Override                                                  | Reason                                                                                       |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `js-yaml` 4.x → 4.3.2                                     | Three high-severity CPU-exhaustion advisories, reached through `@hey-api/openapi-ts`         |
+| `eslint-plugin-tsdoc` → `@typescript-eslint/utils` 8.72.1 | The plugin pins a version that predates TypeScript 6 support                                 |
+| `cross-spawn` 7.x → 7.1.2                                 | Critical command-injection advisory (Windows), reached through Expo's CLI                    |
+| `ws` 7.x → 7.5.16, 8.x → 8.23.4                           | High-severity memory-exhaustion advisory, reached through Expo's CLI and Metro               |
+| `parse5` 7.x → 8.1.1                                      | High-severity advisory, reached through jsdom for Jest; 8 is the first fixed major           |
+| `tar` < 8.0.2 → 8.2.0                                     | High-severity extraction advisories, reached through the license checker's pacote            |
+| `glob` 9–14.0.5 → 14.0.6                                  | Two moderate advisories, reached through Jest, Expo's CLI and the license checker            |
+| `minimatch` 7–11.0.7 → 11.0.22                            | Two moderate advisories, reached through ESLint, Jest, Stryker and electron-builder          |
+| `node-forge` < 1.4.4 → 1.4.5                              | Low-severity advisory, reached through Expo's CLI                                            |
+| `postcss-selector-parser` 7.x → 7.1.8                     | Moderate CPU-exhaustion advisory, reached through the license checker                        |
+| `qs` < 6.16.1 → 6.17.2                                    | Four moderate denial-of-service advisories, reached through Stryker                          |
+| `semver` 7.x → 7.8.6                                      | Moderate CPU-exhaustion advisory, reached through electron-builder and `@hey-api/openapi-ts` |
+| `terser` 5.x → 5.51.4                                     | Moderate source-disclosure advisory, reached through Metro                                   |
 
-Known, not yet fixed (build and development tools only, below the `high`
-audit threshold): `node-forge` (low, via Expo config plugins at build time),
-`glob`, `minimatch`, `terser`, `semver`, `qs` and `postcss-selector-parser`
-(moderate, via Jest, ESLint, Expo, Stryker, `@hey-api/openapi-ts` and the
-license checker). None of them ships in an app or image.
+`pnpm audit` reports no known vulnerability with these overrides in place
+(December 2026). None of the packages in the table ships in an app or image.
 
 ## Allowed licenses
 
