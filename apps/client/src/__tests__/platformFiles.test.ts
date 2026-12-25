@@ -52,9 +52,12 @@ jest.mock("expo-image-manipulator", () => {
   };
 });
 
+/** The File a browser's picker hands over with each asset. */
+const chosen = new globalThis.File([new Uint8Array([4, 2])], "chosen");
+
 const document = (name: string, mimeType: string | undefined) => ({
   canceled: false,
-  assets: [{ uri: "data:application/octet-stream;base64,BAI=", name, mimeType }],
+  assets: [{ uri: "data:application/octet-stream;base64,BAI=", name, mimeType, file: chosen }],
 });
 
 describe("thumbnails", () => {
@@ -79,10 +82,10 @@ describe.each([
   ["web", web],
 ])("picking files (%s)", (_, files) => {
   beforeEach(() => {
-    // The browser reads picked files through fetch; the test environment has none for data addresses.
+    // The page's content security policy refuses to fetch a picked file's address.
     jest
       .spyOn(globalThis, "fetch")
-      .mockImplementation(() => Promise.resolve(new Response(new Uint8Array([4, 2]))));
+      .mockImplementation(() => Promise.reject(new TypeError("refused by the content security policy")));
   });
   afterEach(() => {
     jest.restoreAllMocks();
@@ -104,7 +107,7 @@ describe.each([
   });
 
   it("reads picked photos and videos", async () => {
-    const asset = { uri: "data:image/jpeg;base64,BAI=", width: 1, height: 1 };
+    const asset = { uri: "data:image/jpeg;base64,BAI=", width: 1, height: 1, file: chosen };
     jest
       .mocked(launchImageLibraryAsync)
       .mockResolvedValueOnce({ canceled: false, assets: [{ ...asset, type: "image" }] });

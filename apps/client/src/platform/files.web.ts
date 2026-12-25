@@ -9,14 +9,26 @@ import { launchImageLibraryAsync } from "expo-image-picker";
 import type { PickedFile } from "../messaging/attachmentTransfer";
 import { prepareImage } from "./thumbnails";
 
-async function readBytes(uri: string): Promise<Uint8Array<ArrayBuffer>> {
-  return new Uint8Array(await (await fetch(uri)).arrayBuffer());
+/** What a picker returns for one file: where it is and, in a browser, the file itself. */
+interface PickedAsset {
+  uri: string;
+  file?: File;
+}
+
+/**
+ * The file's bytes, read from the File the picker hands over. Fetching its
+ * `blob:` or `data:` address instead would be refused by the page's content
+ * security policy, which only lets the app connect to its own instance.
+ */
+async function readBytes(asset: PickedAsset): Promise<Uint8Array<ArrayBuffer>> {
+  const file = asset.file ?? (await (await fetch(asset.uri)).blob());
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 /** A picked file with its image details, when it is an image. */
-async function picked(uri: string, name: string, mimeType: string): Promise<PickedFile> {
-  const file = { name, mimeType, bytes: await readBytes(uri) };
-  return mimeType.startsWith("image/") ? prepareImage(uri, file) : file;
+async function picked(asset: PickedAsset, name: string, mimeType: string): Promise<PickedFile> {
+  const file = { name, mimeType, bytes: await readBytes(asset) };
+  return mimeType.startsWith("image/") ? prepareImage(asset.uri, file) : file;
 }
 
 /** Any file, through the browser's file chooser; undefined if cancelled. */
@@ -25,7 +37,7 @@ export async function pickDocument(): Promise<PickedFile | undefined> {
   const asset = result.canceled ? undefined : result.assets[0];
   return asset === undefined
     ? undefined
-    : picked(asset.uri, asset.name, asset.mimeType ?? "application/octet-stream");
+    : picked(asset, asset.name, asset.mimeType ?? "application/octet-stream");
 }
 
 /** A photo or video, through the browser's file chooser. */
@@ -36,7 +48,7 @@ export async function pickMedia(): Promise<PickedFile | undefined> {
     return undefined;
   }
   const mimeType = asset.mimeType ?? (asset.type === "video" ? "video/mp4" : "image/jpeg");
-  return picked(asset.uri, asset.fileName ?? "photo", mimeType);
+  return picked(asset, asset.fileName ?? "photo", mimeType);
 }
 
 /** Saves a received file through the browser's download. */
@@ -64,6 +76,6 @@ export async function pickExports(): Promise<{ name: string; bytes: Uint8Array }
     return [];
   }
   return Promise.all(
-    result.assets.map(async (asset) => ({ name: asset.name, bytes: await readBytes(asset.uri) })),
+    result.assets.map(async (asset) => ({ name: asset.name, bytes: await readBytes(asset) })),
   );
 }
