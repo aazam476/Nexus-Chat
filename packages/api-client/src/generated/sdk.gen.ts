@@ -1967,8 +1967,8 @@ export const clearChannelOverride = <ThrowOnError extends boolean = false>(optio
 /**
  * Allow or deny permissions in a channel for a role or member (MANAGE_CHANNELS)
  *
- * You may only allow or deny permissions you have yourself, and a
- * permission cannot be both allowed and denied.
+ * You may only allow or deny permissions you have in the channel
+ * yourself, and a permission cannot be both allowed and denied.
  *
  */
 export const setChannelOverride = <ThrowOnError extends boolean = false>(options: Options<SetChannelOverrideData, ThrowOnError>): RequestResult<SetChannelOverrideResponses, SetChannelOverrideErrors, ThrowOnError> => (options.client ?? client).put<SetChannelOverrideResponses, SetChannelOverrideErrors, ThrowOnError>({

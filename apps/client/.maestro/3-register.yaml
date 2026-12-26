@@ -5,6 +5,7 @@ appId: org.nexuschat.app
 - scrollUntilVisible:
     element:
       id: "go-register"
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "go-register"
 - runFlow: { file: common/fill.yaml, env: { FIELD: "register-username", TEXT: "grace" } }
@@ -14,6 +15,7 @@ appId: org.nexuschat.app
 - scrollUntilVisible:
     element:
       id: "register-submit"
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "register-submit"
 - assertVisible: "Welcome, .*Grace Member.*"

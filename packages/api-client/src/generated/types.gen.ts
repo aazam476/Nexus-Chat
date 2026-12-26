@@ -7213,7 +7213,7 @@ export type ClearChannelOverrideErrors = {
      */
     404: Error;
     /**
-     * A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), or the owner leaving (`owner_cannot_leave`).
+     * A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), the owner leaving (`owner_cannot_leave`), or an override after which you could no longer see or manage the channel yourself (`loses_channel`).
      */
     422: Error;
 };
@@ -7259,7 +7259,7 @@ export type SetChannelOverrideErrors = {
      */
     404: Error;
     /**
-     * A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), or the owner leaving (`owner_cannot_leave`).
+     * A name, description or topic out of range or a bad parent (`invalid`), an order that does not list everything once (`bad_order`), an unknown permission (`unknown_permission`), the owner leaving (`owner_cannot_leave`), or an override after which you could no longer see or manage the channel yourself (`loses_channel`).
      */
     422: Error;
 };

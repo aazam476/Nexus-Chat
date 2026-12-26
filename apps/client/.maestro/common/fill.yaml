@@ -8,6 +8,7 @@ appId: org.nexuschat.app
     element:
       id: ${FIELD}
     centerElement: true
+- runFlow: close-keyboard.yaml
 - retry:
     maxRetries: 3
     commands:

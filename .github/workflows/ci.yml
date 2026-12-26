@@ -185,6 +185,8 @@ jobs:
             ${{ runner.temp }}/server.log
             maestro-report.xml
             maestro-debug
+          # Maestro keeps its screenshots in a folder called .maestro.
+          include-hidden-files: true
           retention-days: 14
 
   desktop-packages:

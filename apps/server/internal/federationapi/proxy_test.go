@@ -309,22 +309,29 @@ func TestAnAnswerCutShortIsNotPassedOffAsWhole(t *testing.T) {
 	assert.Equal(t, "whole", whole.Body.String())
 	assert.Equal(t, "5", whole.Header().Get("Content-Length"))
 
-	f.hosting.answer = io.MultiReader(strings.NewReader("ha"), iotest.ErrReader(errors.New("peer went away")))
+	for _, length := range []int64{5, -1} {
+		cut := newProxyFixture()
+		cut.hosting.answer = io.MultiReader(strings.NewReader("ha"), iotest.ErrReader(errors.New("peer went away")))
+		cut.hosting.length = length
+		require.Error(t, cut.transfer(t), "the device sees the transfer fail")
+	}
+}
+
+// transfer reads an answer the way a device does, over a real connection,
+// and returns what went wrong with it.
+func (f *proxyFixture) transfer(t *testing.T) error {
+	t.Helper()
 	home := httptest.NewUnstartedServer(f.proxy)
 	home.Config.ErrorLog = slog.NewLogLogger(slog.DiscardHandler, slog.LevelError)
 	home.Start()
 	defer home.Close()
-	for _, length := range []int64{5, -1} {
-		f.hosting.answer = io.MultiReader(strings.NewReader("ha"), iotest.ErrReader(errors.New("peer went away")))
-		f.hosting.length = length
-		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, home.URL+"/federated/other.example/api/v1/servers", nil)
-		require.NoError(t, err)
-		request.Header.Set("Authorization", "Bearer nxs_good")
-		response, err := http.DefaultClient.Do(request)
-		if err == nil {
-			_, err = io.ReadAll(response.Body)
-			_ = response.Body.Close()
-		}
-		require.Error(t, err, "the device sees the transfer fail")
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, home.URL+"/federated/other.example/api/v1/servers", nil)
+	require.NoError(t, err)
+	request.Header.Set("Authorization", "Bearer nxs_good")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return err
 	}
+	_, err = io.ReadAll(response.Body)
+	return errors.Join(err, response.Body.Close())
 }

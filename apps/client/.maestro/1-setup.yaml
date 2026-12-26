@@ -17,11 +17,13 @@ appId: org.nexuschat.app
 - scrollUntilVisible:
     element:
       id: "mode-open"
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "mode-open"
 - scrollUntilVisible:
     element:
       id: "setup-submit"
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "setup-submit"
 - assertVisible:

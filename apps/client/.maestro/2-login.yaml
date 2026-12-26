@@ -11,6 +11,7 @@ appId: org.nexuschat.app
 - scrollUntilVisible:
     element:
       id: "login-submit"
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "login-submit"
 - scrollUntilVisible:
@@ -21,6 +22,7 @@ appId: org.nexuschat.app
     element:
       id: "login-password"
     centerElement: true
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "login-password"
 - eraseText
@@ -29,6 +31,7 @@ appId: org.nexuschat.app
 - scrollUntilVisible:
     element:
       id: "login-submit"
+- runFlow: common/close-keyboard.yaml
 - tapOn:
     id: "login-submit"
 - assertVisible: "Welcome, .*Ada Admin.*"

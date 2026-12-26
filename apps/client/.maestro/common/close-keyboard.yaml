@@ -1,0 +1,13 @@
+# Closes the on-screen keyboard if the last scroll opened it.
+# Maestro's swipes start in the middle of the screen, often on the field just
+# filled. A slow emulator can take that for a tap, which opens the keyboard,
+# and the next tap would type a letter instead of reaching its target.
+appId: org.nexuschat.app
+---
+- runFlow:
+    when:
+      platform: Android
+      visible:
+        id: "com.google.android.inputmethod.latin:id/.*"
+    commands:
+      - hideKeyboard
